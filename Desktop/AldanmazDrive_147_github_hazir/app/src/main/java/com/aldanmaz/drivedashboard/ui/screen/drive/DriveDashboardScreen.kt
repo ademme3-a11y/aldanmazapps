@@ -57,6 +57,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -347,6 +348,17 @@ fun DriveDashboardScreen(
     var showDashboardLiveProfile by remember { mutableStateOf(false) }
     var showDashboardRouteFullScreen by remember { mutableStateOf(false) }
     var show3DDriveScreen by remember { mutableStateOf(false) }
+
+    // Google/Yandex Haritalar'dan paylaşılan hedef geldiğinde 3D harita kendiliğinden açılır.
+    // Her istek yalnızca bir kez işlenir; sürüş ekranına sonradan dönüldüğünde panel yeniden açılmaz.
+    val open3DRequest by com.aldanmaz.drivedashboard.nav.NavDestinationInbox.open3DRequest
+        .collectAsState()
+    LaunchedEffect(open3DRequest) {
+        if (open3DRequest > com.aldanmaz.drivedashboard.nav.NavDestinationInbox.handledOpen3DRequest) {
+            com.aldanmaz.drivedashboard.nav.NavDestinationInbox.handledOpen3DRequest = open3DRequest
+            show3DDriveScreen = true
+        }
+    }
 
 
     LaunchedEffect(isLiveSlopeHalfVisible) {

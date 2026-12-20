@@ -133,13 +133,43 @@ import com.aldanmaz.drivedashboard.ui.screen.driver.DRIVER_PREFS
 import com.aldanmaz.drivedashboard.ui.screen.driver.DriverProfile
 import com.aldanmaz.drivedashboard.ui.screen.driver.DriverSelectionOverlay
 import com.aldanmaz.drivedashboard.ui.screen.driver.loadDrivers
+import com.aldanmaz.drivedashboard.nav.NavDestinationInbox
+import com.aldanmaz.drivedashboard.nav.PlaceResult
+import com.aldanmaz.drivedashboard.trafficagent.ExternalPlaceResolver
+import com.aldanmaz.drivedashboard.trafficagent.HedefDeposu
+import com.aldanmaz.drivedashboard.trafficagent.SharedPlace
+import com.aldanmaz.drivedashboard.trafficagent.SharedPlaceParser
 
 class MainActivity : ComponentActivity() {
+
+    /** Google/Yandex Haritalar'dan "Paylaş" ya da geo: ile gelen yer. Compose tarafında işlenir. */
+    private val incomingPlaceIntent = mutableStateOf<Intent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isPlaceIntent(intent)) incomingPlaceIntent.value = intent
+    }
+
+    private fun isPlaceIntent(i: Intent?): Boolean =
+        i != null && (
+            (i.action == Intent.ACTION_SEND && i.type?.startsWith("text/") == true) ||
+                (i.action == Intent.ACTION_VIEW && i.dataString?.startsWith("geo:", ignoreCase = true) == true)
+            )
+
+    private fun sharedPlaceFromIntent(i: Intent): SharedPlace? = when (i.action) {
+        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let {
+            SharedPlaceParser.parseSharedText(it, i.getStringExtra(Intent.EXTRA_SUBJECT))
+        }
+        Intent.ACTION_VIEW -> i.dataString?.let { SharedPlaceParser.parseGeoUri(it) }
+        else -> null
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val isColdLaunch = savedInstanceState == null
+        if (savedInstanceState == null && isPlaceIntent(intent)) incomingPlaceIntent.value = intent
         hideSystemBars()
 
         setContent {
@@ -1413,6 +1443,61 @@ class MainActivity : ComponentActivity() {
                 driveViewModel
                     .uiState
                     .collectAsStateWithLifecycle()
+
+                // Google/Yandex Haritalar'dan "Paylaş" ya da geo: ile gelen hedef:
+                // Trafik Ajanı'na kaydedilir, 3D haritada rota başlatılır, sürüş ekranı açılır.
+                val sharedPlaceScope = rememberCoroutineScope()
+                val pendingPlaceIntent = incomingPlaceIntent.value
+                LaunchedEffect(pendingPlaceIntent, currentRoute) {
+                    val placeIntent = pendingPlaceIntent ?: return@LaunchedEffect
+                    // Açılış ekranı bitmeden işlenmez; hedef kaybolmaz, bekler.
+                    if (currentRoute == null || currentRoute == ROUTE_SPLASH) return@LaunchedEffect
+                    incomingPlaceIntent.value = null
+
+                    // İş, bu efektin değil ekranın kapsamında çalışır; anahtar değişince iptal olmaz.
+                    sharedPlaceScope.launch {
+                        fun toast(message: String) {
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                        }
+
+                        val shared = sharedPlaceFromIntent(placeIntent)
+                        if (shared == null) {
+                            toast("Paylaşılan içerikte hedef bulunamadı.")
+                            return@launch
+                        }
+                        toast("Hedef alınıyor…")
+                        val target = ExternalPlaceResolver.resolve(
+                            input = shared,
+                            biasLat = driveUiState.latitude,
+                            biasLon = driveUiState.longitude
+                        )
+                        if (target == null) {
+                            toast("Hedef çözülemedi. Yeri adıyla Trafik Ajanı'ndan arayabilirsiniz.")
+                            return@launch
+                        }
+
+                        // Trafik Ajanı hedefi (Trafik Ajanı ekranı bir sonraki açılışta bunu okur).
+                        HedefDeposu.hedefiKaydet(context = context, hedef = target)
+                        TrafikDurumDeposu.trafikDurumunuTemizle(context)
+                        // 3D harita hedefi: kalıcı yazılır, canlı harita varsa anında rota hesaplanır.
+                        NavDestinationInbox.offer(
+                            context,
+                            PlaceResult(
+                                id = "shared:${target.enlem},${target.boylam}",
+                                name = target.ad,
+                                subtitle = target.adres,
+                                lat = target.enlem,
+                                lon = target.boylam,
+                                kind = "shared"
+                            )
+                        )
+                        navController.navigate(ROUTE_DRIVE) {
+                            launchSingleTop = true
+                            popUpTo(ROUTE_DRIVE) { inclusive = false }
+                        }
+                        toast("Hedef alındı: ${target.ad}")
+                    }
+                }
 
                 val weatherUiState by
                 weatherViewModel

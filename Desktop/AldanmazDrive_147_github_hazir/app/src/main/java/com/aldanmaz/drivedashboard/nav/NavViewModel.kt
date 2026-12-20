@@ -69,21 +69,10 @@ class NavViewModel(app: Application) : AndroidViewModel(app) {
     private var routeEpoch = 0
     private var suppressQuery: String? = null
 
-    private val prefs = app.getSharedPreferences("nav_prefs", android.content.Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
 
     /** Son hedefi kaydeder (null = sil); uygulama kapanip acilsa da rota ayni hedefle devam eder. */
-    private fun persistDestination(p: PlaceResult?) {
-        try {
-            prefs.edit().apply {
-                if (p == null) {
-                    remove("dest_id"); remove("dest_name"); remove("dest_sub"); remove("dest_lat"); remove("dest_lon"); remove("dest_kind")
-                } else {
-                    putString("dest_id", p.id); putString("dest_name", p.name); putString("dest_sub", p.subtitle)
-                    putString("dest_lat", p.lat.toString()); putString("dest_lon", p.lon.toString()); putString("dest_kind", p.kind)
-                }
-            }.apply()
-        } catch (_: Throwable) { }
-    }
+    private fun persistDestination(p: PlaceResult?) = writeDestination(prefs, p)
 
     private fun restoreDestination(): PlaceResult? = try {
         val lat = prefs.getString("dest_lat", null)?.toDoubleOrNull()
@@ -100,6 +89,15 @@ class NavViewModel(app: Application) : AndroidViewModel(app) {
             _query.value = saved.name
             _destination.value = saved
             _routeState.value = RouteState.WaitingForGps
+        }
+        // Harita uygulamasindan paylasilan hedef (NavDestinationInbox) gelince secilir ve rota hesaplanir.
+        viewModelScope.launch {
+            NavDestinationInbox.pending.collect { shared ->
+                if (shared != null) {
+                    NavDestinationInbox.pending.compareAndSet(shared, null)
+                    selectPlace(shared)
+                }
+            }
         }
         viewModelScope.launch {
             _query.debounce(450).distinctUntilChanged().collect { q ->
@@ -237,5 +235,20 @@ class NavViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val REROUTE_COOLDOWN_MS = 8_000L
+        const val PREFS_NAME = "nav_prefs"
+
+        /** Hedefi kalici kaydeder (null = sil). NavDestinationInbox da ayni anahtarlari kullanir. */
+        fun writeDestination(prefs: android.content.SharedPreferences, p: PlaceResult?) {
+            try {
+                prefs.edit().apply {
+                    if (p == null) {
+                        remove("dest_id"); remove("dest_name"); remove("dest_sub"); remove("dest_lat"); remove("dest_lon"); remove("dest_kind")
+                    } else {
+                        putString("dest_id", p.id); putString("dest_name", p.name); putString("dest_sub", p.subtitle)
+                        putString("dest_lat", p.lat.toString()); putString("dest_lon", p.lon.toString()); putString("dest_kind", p.kind)
+                    }
+                }.apply()
+            } catch (_: Throwable) { }
+        }
     }
 }
