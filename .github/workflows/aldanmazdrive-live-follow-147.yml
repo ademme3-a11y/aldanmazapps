@@ -2,7 +2,7 @@ name: Aldanmaz Drive final2711 Native 3D Navigation
 
 on:
   push:
-    branches: [feature/live-follow-147-preserved]
+    branches: [feature/live-follow-147-preserved, fix/park-tl-and-map-share]
     paths:
       - 'Desktop/AldanmazDrive_147_github_hazir/**'
       - '.github/workflows/aldanmazdrive-live-follow-147.yml'
