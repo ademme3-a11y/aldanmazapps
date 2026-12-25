@@ -37,6 +37,7 @@ fun FuelRoute(
         onRefuelLitersChanged = viewModel::onRefuelLitersChanged,
         onRefuelCostChanged = viewModel::onRefuelCostChanged,
         onFillTankChanged = viewModel::onFillTankChanged,
+        onRefuelDateSelected = viewModel::onRefuelDateSelected,
         onSaveRefuel = viewModel::saveRefuel,
         onUpdateFuelPurchase = { record, liters, cost -> viewModel.updateFuelPurchase(record.id, liters, cost) },
         onDeleteFuelPurchase = { record -> viewModel.deleteFuelPurchase(record.id) },

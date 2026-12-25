@@ -22,6 +22,8 @@ data class FuelUiState(
     val refuelLitersText: String = "",
     val refuelCostText: String = "",
     val fillTank: Boolean = false,
+    /** null: bugün (normal alım). Dolu: geçmiş gün; yalnızca istatistik kaydı, öğlen 12:00 olarak yazılır. */
+    val refuelDateMillis: Long? = null,
     val totalFuelCost: Double = 0.0,
     val purchaseHistory: List<FuelPurchaseRecord> = emptyList(),
     val fuelType: String = "Dizel",
@@ -67,6 +69,12 @@ data class FuelUiState(
 
             val cost = refuelCostText.toFuelNumberOrNull() ?: return false
             if (cost < 0.0) return false
+
+            // Geçmiş tarihli kayıtta litre ve tutar ikisi de elle girilir.
+            if (refuelDateMillis != null) {
+                if (cost <= 0.0) return false
+                return (refuelLitersText.toFuelNumberOrNull() ?: return false) > 0.0
+            }
 
             if (fillTank) return true
 

@@ -29,12 +29,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,8 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aldanmaz.drivedashboard.data.fuel.FuelPurchaseRecord
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -86,6 +92,7 @@ fun FuelScreen(
     onRefuelLitersChanged: (String) -> Unit,
     onRefuelCostChanged: (String) -> Unit,
     onFillTankChanged: (Boolean) -> Unit,
+    onRefuelDateSelected: (Long?) -> Unit,
     onSaveRefuel: () -> Unit,
     onUpdateFuelPurchase: (FuelPurchaseRecord, Double, Double) -> Unit,
     onDeleteFuelPurchase: (FuelPurchaseRecord) -> Unit,
@@ -212,6 +219,7 @@ fun FuelScreen(
             onLitersChanged = onRefuelLitersChanged,
             onCostChanged = onRefuelCostChanged,
             onFillTankChanged = onFillTankChanged,
+            onDateSelected = onRefuelDateSelected,
             onSave = onSaveRefuel,
             onRefreshShellFuelPrice = onRefreshShellFuelPrice,
         )
@@ -1081,15 +1089,63 @@ private fun FuelSettingsPanel(
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun RefuelDialog(
     uiState: FuelUiState,
     onDismiss: () -> Unit,
     onLitersChanged: (String) -> Unit,
     onCostChanged: (String) -> Unit,
     onFillTankChanged: (Boolean) -> Unit,
+    onDateSelected: (Long?) -> Unit,
     onSave: () -> Unit,
     onRefreshShellFuelPrice: () -> Unit,
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    val isPastEntry = uiState.refuelDateMillis != null
+    val dateText = remember(uiState.refuelDateMillis) {
+        uiState.refuelDateMillis?.let {
+            Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale("tr", "TR")))
+        } ?: "Bugün"
+    }
+
+    if (showDatePicker) {
+        // İstatistik geçmişi 180 gün tutulur; bugün ve gelecek seçilemez.
+        val today = LocalDate.now()
+        val latestUtc = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val earliestUtc = today.minusDays(179).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = uiState.refuelDateMillis?.let {
+                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                    .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            },
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    utcTimeMillis in earliestUtc until latestUtc
+
+                override fun isSelectableYear(year: Int): Boolean =
+                    year in today.minusDays(179).year..today.year
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDateSelected(pickerState.selectedDateMillis)
+                    showDatePicker = false
+                }) { Text("TAMAM", color = FuelCyan, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onDateSelected(null)
+                    showDatePicker = false
+                }) { Text("BUGÜN", color = FuelSecondaryText, fontWeight = FontWeight.Bold) }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FuelCard,
@@ -1143,6 +1199,29 @@ private fun RefuelDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Tarih: $dateText",
+                        color = if (isPastEntry) FuelCyan else FuelPrimaryText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(onClick = { showDatePicker = true }, enabled = !uiState.isSaving) {
+                        Text("TARİH SEÇ", color = FuelCyan, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (isPastEntry) {
+                    Text(
+                        text = "Geçmiş tarihli kayıt yalnızca yakıt istatistiğine eklenir. Depo seviyesi, tüketim, litre fiyatı ve km değişmez. Litre ve toplam ücreti kendiniz girin.",
+                        color = FuelSecondaryText,
+                        fontSize = 11.sp,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 FuelInputField(
                     value = uiState.refuelLitersText,
                     onValueChange = onLitersChanged,
@@ -1156,14 +1235,14 @@ private fun RefuelDialog(
                 FuelInputField(
                     value = uiState.refuelCostText,
                     onValueChange = onCostChanged,
-                    label = if (uiState.shellFuelPricePerLiter != null) "Toplam ücret (Shell otomatik)" else "Toplam ücret (₺)",
+                    label = if (uiState.shellFuelPricePerLiter != null && !isPastEntry) "Toplam ücret (Shell otomatik)" else "Toplam ücret (₺)",
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = uiState.shellFuelPricePerLiter == null && !uiState.isSaving,
+                    enabled = (uiState.shellFuelPricePerLiter == null || isPastEntry) && !uiState.isSaving,
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
+                if (!isPastEntry) Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()

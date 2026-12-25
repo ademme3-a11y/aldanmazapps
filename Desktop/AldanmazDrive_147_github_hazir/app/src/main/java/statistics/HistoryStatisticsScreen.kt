@@ -797,10 +797,12 @@ private fun tripFromJson(o: JSONObject) = TripEntity(
 private fun fuelToJson(f: FuelPurchaseRecord) = JSONObject().apply {
     put("id", f.id); put("time", f.purchasedAtEpochMillis); put("driverId", f.driverId); put("driverName", f.driverName); put("liters", f.liters); put("costTl", f.costTl)
     put("latitude", f.latitude ?: JSONObject.NULL); put("longitude", f.longitude ?: JSONObject.NULL); put("address", f.address ?: JSONObject.NULL)
+    put("historyOnly", f.historyOnly)
 }
 private fun fuelFromJson(o: JSONObject) = FuelPurchaseRecord(
     id=o.optString("id"), purchasedAtEpochMillis=o.optLong("time"), driverId=o.optString("driverId","1"), driverName=o.optString("driverName","Mehmet"),
     liters=o.optDouble("liters").coerceAtLeast(0.0), costTl=o.optDouble("costTl").coerceAtLeast(0.0),
-    latitude=o.optNullableDouble("latitude"), longitude=o.optNullableDouble("longitude"), address=o.optString("address").takeIf { it.isNotBlank() }
+    latitude=o.optNullableDouble("latitude"), longitude=o.optNullableDouble("longitude"), address=o.optString("address").takeIf { it.isNotBlank() },
+    historyOnly=o.optBoolean("historyOnly", false)
 )
 private fun JSONObject.optNullableDouble(key: String): Double? = if (isNull(key) || !has(key)) null else optDouble(key).takeIf { it.isFinite() }

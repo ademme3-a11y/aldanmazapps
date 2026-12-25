@@ -16,6 +16,11 @@ data class FuelPurchaseRecord(
     val latitude: Double?,
     val longitude: Double?,
     val address: String?,
+    /**
+     * true: geçmişe dönük girilmiş kayıt; yalnızca istatistik/geçmişte görünür. Depo seviyesi, tüketim,
+     * litre fiyatı ve km hesaplarına hiç dokunmaz; silinirken de bu hesaplar geri alınmaz.
+     */
+    val historyOnly: Boolean = false,
 ) {
     val pricePerLiter: Double
         get() = if (liters > 0.0) costTl / liters else 0.0
@@ -44,6 +49,7 @@ class FuelPurchaseHistoryRepository(context: Context) {
                             latitude = item.optNullableDouble("latitude"),
                             longitude = item.optNullableDouble("longitude"),
                             address = item.optNullableString("address"),
+                            historyOnly = item.optBoolean("historyOnly", false),
                         )
                     )
                 }
@@ -60,10 +66,12 @@ class FuelPurchaseHistoryRepository(context: Context) {
         latitude: Double?,
         longitude: Double?,
         address: String?,
+        purchasedAtEpochMillis: Long = System.currentTimeMillis(),
+        historyOnly: Boolean = false,
     ): FuelPurchaseRecord {
         val record = FuelPurchaseRecord(
             id = UUID.randomUUID().toString(),
-            purchasedAtEpochMillis = System.currentTimeMillis(),
+            purchasedAtEpochMillis = purchasedAtEpochMillis,
             driverId = driverId,
             driverName = driverName,
             liters = liters.coerceAtLeast(0.0),
@@ -71,23 +79,10 @@ class FuelPurchaseHistoryRepository(context: Context) {
             latitude = latitude,
             longitude = longitude,
             address = address?.trim()?.takeIf(String::isNotBlank),
+            historyOnly = historyOnly,
         )
-        val records = listOf(record) + getAll()
-        val array = JSONArray()
-        records.take(MAX_RECORDS).forEach { item ->
-            array.put(JSONObject().apply {
-                put("id", item.id)
-                put("time", item.purchasedAtEpochMillis)
-                put("driverId", item.driverId)
-                put("driverName", item.driverName)
-                put("liters", item.liters)
-                put("costTl", item.costTl)
-                put("latitude", item.latitude ?: JSONObject.NULL)
-                put("longitude", item.longitude ?: JSONObject.NULL)
-                put("address", item.address ?: JSONObject.NULL)
-            })
-        }
-        prefs.edit().putString(KEY_RECORDS, array.toString()).apply()
+        // Geçmiş tarihli kayıt listenin başına değil, kendi tarih sırasına girer.
+        write((listOf(record) + getAll()).sortedByDescending { it.purchasedAtEpochMillis }.take(MAX_RECORDS))
         return record
     }
 
@@ -151,6 +146,7 @@ class FuelPurchaseHistoryRepository(context: Context) {
                 put("latitude", item.latitude ?: JSONObject.NULL)
                 put("longitude", item.longitude ?: JSONObject.NULL)
                 put("address", item.address ?: JSONObject.NULL)
+                put("historyOnly", item.historyOnly)
             })
         }
         prefs.edit().putString(KEY_RECORDS, array.toString()).apply()

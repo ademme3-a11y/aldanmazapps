@@ -157,6 +157,33 @@ class MainActivity : ComponentActivity() {
                 (i.action == Intent.ACTION_VIEW && i.dataString?.startsWith("geo:", ignoreCase = true) == true)
             )
 
+    /**
+     * Paylaşılan hedef için Trafik Ajanı takip servisini başlatır. Servis zaten çalışıyorsa tekrar
+     * başlatmak zararsızdır (konum takibi bir kez kurulur) ve servis yeni hedefi kendisi algılar.
+     * @return true: servis başlatıldı; false: izin eksik ya da başlatılamadı.
+     */
+    private fun startTrafficAgentForSharedDestination(context: android.content.Context): Boolean {
+        fun granted(permission: String) = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, permission
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        val locationOk = granted(android.Manifest.permission.ACCESS_FINE_LOCATION) ||
+            granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        val notificationOk = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
+            granted(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (!locationOk || !notificationOk) return false
+
+        return runCatching {
+            androidx.core.content.ContextCompat.startForegroundService(
+                context,
+                Intent(context, com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi::class.java).apply {
+                    action = com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi.EYLEM_BASLAT
+                }
+            )
+            true
+        }.getOrDefault(false)
+    }
+
     private fun sharedPlaceFromIntent(i: Intent): SharedPlace? = when (i.action) {
         Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let {
             SharedPlaceParser.parseSharedText(it, i.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -1491,11 +1518,15 @@ class MainActivity : ComponentActivity() {
                                 kind = "shared"
                             )
                         )
+                        val agentStarted = startTrafficAgentForSharedDestination(context)
                         navController.navigate(ROUTE_DRIVE) {
                             launchSingleTop = true
                             popUpTo(ROUTE_DRIVE) { inclusive = false }
                         }
-                        toast("Hedef alındı: ${target.ad}")
+                        toast(
+                            if (agentStarted) "Hedef alındı, Trafik Ajanı başlatıldı: ${target.ad}"
+                            else "Hedef alındı: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli; Trafik Ajanı ekranından bir kez izin verin."
+                        )
                     }
                 }
 

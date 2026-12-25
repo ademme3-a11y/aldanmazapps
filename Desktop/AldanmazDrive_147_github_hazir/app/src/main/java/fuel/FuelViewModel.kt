@@ -121,6 +121,7 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
                 refuelLitersText = "",
                 refuelCostText = "",
                 fillTank = false,
+                refuelDateMillis = null,
                 errorMessage = null,
                 confirmationMessage = null,
                 shellFuelPricePerLiter = null,
@@ -141,6 +142,7 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
                 refuelLitersText = "",
                 refuelCostText = "",
                 fillTank = false,
+                refuelDateMillis = null,
                 errorMessage = null,
             )
         }
@@ -150,7 +152,7 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         val litersText = value.filterFuelInput()
         _uiState.update { state ->
             val liters = litersText.toFuelNumberOrNull()
-            val cost = if (liters != null && liters > 0.0 && state.shellFuelPricePerLiter != null) {
+            val cost = if (state.refuelDateMillis == null && liters != null && liters > 0.0 && state.shellFuelPricePerLiter != null) {
                 (liters * state.shellFuelPricePerLiter).toInputText()
             } else state.refuelCostText
             state.copy(refuelLitersText = litersText, refuelCostText = cost, errorMessage = null)
@@ -173,7 +175,7 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
             }.onSuccess { price ->
                 _uiState.update { current ->
                     val liters = current.refuelLitersText.toFuelNumberOrNull()
-                    val cost = if (liters != null && liters > 0.0) {
+                    val cost = if (current.refuelDateMillis == null && liters != null && liters > 0.0) {
                         (liters * price.pricePerLiter).toInputText()
                     } else current.refuelCostText
                     current.copy(
@@ -202,7 +204,30 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Takvimden seçilen gün (UTC gece yarısı, DatePicker biçimi). Bugün/ileri tarih = normal alım (null).
+     * Geçmiş gün seçilirse kayıt yalnızca istatistiğe yazılır; depo/tüketim/fiyat/km etkilenmez.
+     */
+    fun onRefuelDateSelected(utcMidnightMillis: Long?) {
+        val selected = utcMidnightMillis?.let {
+            java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        }
+        val dateMillis = if (selected == null || !selected.isBefore(java.time.LocalDate.now())) {
+            null
+        } else {
+            selected.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }
+        _uiState.update {
+            it.copy(
+                refuelDateMillis = dateMillis,
+                fillTank = if (dateMillis != null) false else it.fillTank,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun onFillTankChanged(value: Boolean) {
+        if (_uiState.value.refuelDateMillis != null) return
         _uiState.update { state ->
             val cost = if (value && state.shellFuelPricePerLiter != null) {
                 val liters = (state.tankCapacityLiters - state.currentFuelLiters).coerceAtLeast(0.0)
@@ -261,6 +286,57 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         return effectiveLiters
     }
 
+    private fun activeDriverIdAndName(): Pair<String, String> {
+        val driverPrefs = getApplication<Application>()
+            .getSharedPreferences("driver_profiles", Context.MODE_PRIVATE)
+        val driverId = driverPrefs.getString("active_driver_id", null)
+            ?: driverPrefs.getString("default_driver_id", "1")
+            ?: "1"
+        val defaultName = if (driverId == "2") "Nurdan" else "Mehmet"
+        val driverName = driverPrefs.getString("driver_${driverId}_name", defaultName)
+            ?.trim().orEmpty().ifBlank { defaultName }
+        return driverId to driverName
+    }
+
+    /** Geçmiş tarihli alım: yalnızca geçmiş/istatistik kaydı. Yakıt tercihleri (depo, tüketim, fiyat) ve km'ye dokunmaz. */
+    private fun saveBackdatedRefuel(liters: Double, cost: Double, dateMillis: Long) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, confirmationMessage = null) }
+            runCatching {
+                val (driverId, driverName) = activeDriverIdAndName()
+                purchaseHistoryRepository.add(
+                    driverId = driverId,
+                    driverName = driverName,
+                    liters = liters,
+                    costTl = cost,
+                    latitude = null,
+                    longitude = null,
+                    address = null,
+                    purchasedAtEpochMillis = dateMillis,
+                    historyOnly = true,
+                )
+            }.onSuccess {
+                val day = java.time.Instant.ofEpochMilli(dateMillis)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        showRefuelDialog = false,
+                        refuelLitersText = "",
+                        refuelCostText = "",
+                        fillTank = false,
+                        refuelDateMillis = null,
+                        purchaseHistory = purchaseHistoryRepository.getAll(),
+                        confirmationMessage = "$day tarihli alım istatistiğe eklendi: ${liters.toInputText()} L • ${cost.toInputText()} TL. Depo ve km değerleri değişmedi.",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { it.copy(isSaving = false, errorMessage = error.message ?: "Yakıt alımı kaydedilemedi.") }
+            }
+        }
+    }
+
     fun updateFuelPurchase(recordId: String, liters: Double, costTl: Double) {
         if (!liters.isFinite() || liters <= 0.0 || !costTl.isFinite() || costTl < 0.0) {
             _uiState.update { it.copy(errorMessage = "Litre sıfırdan büyük, tutar sıfır veya daha büyük olmalıdır.") }
@@ -297,12 +373,15 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 val removed = purchaseHistoryRepository.deleteById(recordId)
                     ?: throw IllegalStateException("Yakıt kaydı bulunamadı; zaten silinmiş olabilir.")
-                repository.adjustFuelPurchase(
-                    oldLiters = removed.liters,
-                    oldCost = removed.costTl,
-                    newLiters = 0.0,
-                    newCost = 0.0,
-                )
+                // Geçmiş tarihli (yalnızca istatistik) kayıt depo/tüketim hesabına hiç girmedi; geri alınacak bir şey yok.
+                if (!removed.historyOnly) {
+                    repository.adjustFuelPurchase(
+                        oldLiters = removed.liters,
+                        oldCost = removed.costTl,
+                        newLiters = 0.0,
+                        newCost = 0.0,
+                    )
+                }
             }.onSuccess {
                 _uiState.update {
                     it.copy(
@@ -379,6 +458,21 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         val cost = state.refuelCostText.toFuelNumberOrNull()
         if (cost == null || cost < 0.0) {
             showError("Yakıt ücretini geçerli bir sayı olarak girin.")
+            return
+        }
+
+        val pastDate = state.refuelDateMillis
+        if (pastDate != null) {
+            val pastLiters = state.refuelLitersText.toFuelNumberOrNull()
+            if (pastLiters == null || pastLiters <= 0.0) {
+                showError("Alınan yakıt litresini sıfırdan büyük girin.")
+                return
+            }
+            if (cost <= 0.0) {
+                showError("Geçmiş tarihli kayıt için toplam ücreti girin.")
+                return
+            }
+            saveBackdatedRefuel(pastLiters, cost, pastDate)
             return
         }
 
