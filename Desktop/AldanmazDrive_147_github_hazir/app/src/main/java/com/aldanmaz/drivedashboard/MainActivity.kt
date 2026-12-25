@@ -184,6 +184,21 @@ class MainActivity : ComponentActivity() {
         }.getOrDefault(false)
     }
 
+    /**
+     * Google Navigasyon'u koordinatla başlatır. Haritalar'dan paylaşılan rotada, kullanıcı AldDrive'a
+     * dönünce Google'ın kendi küçük (resim içinde resim) haritası eskisi gibi görünsün diye.
+     */
+    private fun launchGoogleNavigationTo(context: android.content.Context, lat: Double, lon: Double): Boolean =
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=$lat,$lon&mode=d")).apply {
+                    setPackage("com.google.android.apps.maps")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+            true
+        }.getOrDefault(false)
+
     private fun sharedPlaceFromIntent(i: Intent): SharedPlace? = when (i.action) {
         Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let {
             SharedPlaceParser.parseSharedText(it, i.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -1527,6 +1542,16 @@ class MainActivity : ComponentActivity() {
                             if (agentStarted) "Hedef alındı, Trafik Ajanı başlatıldı: ${target.ad}"
                             else "Hedef alındı: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli; Trafik Ajanı ekranından bir kez izin verin."
                         )
+
+                        // Yalnızca Google'dan gelen paylaşımda: Google Navigasyon da aynı hedefe başlar.
+                        val fromGoogle = shared.url?.let { url ->
+                            Regex("""^https?://([^/?#:@]+)""", RegexOption.IGNORE_CASE)
+                                .find(url)?.groupValues?.get(1)?.lowercase()
+                        }?.let { h -> h.contains("google.") || h.endsWith("goo.gl") } == true
+                        if (fromGoogle) {
+                            kotlinx.coroutines.delay(1_200L) // AldDrive sürüş ekranı önce açılsın
+                            launchGoogleNavigationTo(context, target.enlem, target.boylam)
+                        }
                     }
                 }
 
