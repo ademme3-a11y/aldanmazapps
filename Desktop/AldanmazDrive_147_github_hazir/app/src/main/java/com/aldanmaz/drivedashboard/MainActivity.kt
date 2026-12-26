@@ -262,7 +262,7 @@ class MainActivity : ComponentActivity() {
                             popUpTo(ROUTE_DRIVE) { inclusive = false }
                         }
                         android.widget.Toast.makeText(
-                            context,
+                            this@MainActivity,
                             if (agentStarted) "Rota: ${target.ad} (Trafik Ajanı başlatıldı)"
                             else "Rota: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli.",
                             android.widget.Toast.LENGTH_LONG
@@ -270,10 +270,10 @@ class MainActivity : ComponentActivity() {
                         if (withGoogle) {
                             val h = android.os.Handler(android.os.Looper.getMainLooper())
                             h.postDelayed({
-                                launchGoogleNavigationTo(context, target.enlem, target.boylam)
+                                launchGoogleNavigationTo(this@MainActivity, target.enlem, target.boylam)
                             }, 1_200L)
                             // Google rotayı başlatınca AldDrive ana ekranı öne gelsin (Google küçük haritaya düşer).
-                            h.postDelayed({ bringAldanmazToFront(context) }, 4_500L)
+                            h.postDelayed({ bringAldanmazToFront(this@MainActivity) }, 4_500L)
                         }
                     }
 
