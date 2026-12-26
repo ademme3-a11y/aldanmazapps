@@ -19,6 +19,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
@@ -103,6 +107,7 @@ import com.aldanmaz.drivedashboard.ui.screen.settings.AppearanceSettingsScreen
 import com.aldanmaz.drivedashboard.ui.screen.settings.HeaderLayoutSettingsScreen
 import com.aldanmaz.drivedashboard.ui.screen.settings.VehicleSystemSettingsScreen
 import com.aldanmaz.drivedashboard.ui.screen.settings.ProgramSettingsScreen
+import com.aldanmaz.drivedashboard.ui.screen.settings.RotaSeciciScreen
 import com.aldanmaz.drivedashboard.ui.screen.specialdays.SpecialDaysSettingsScreen
 import com.aldanmaz.drivedashboard.ui.screen.help.HelpScreen
 import com.aldanmaz.drivedashboard.ui.call.IncomingCallController
@@ -198,6 +203,28 @@ class MainActivity : ComponentActivity() {
             )
             true
         }.getOrDefault(false)
+
+    /**
+     * Ortak hedef zinciri (harita paylaşımı ve Rota Seçici): Trafik Ajanı hedefi, 3D harita hedefi,
+     * Trafik Ajanı servisini başlatma. Servis başlatıldıysa true döner.
+     */
+    private fun applyRouteTarget(target: com.aldanmaz.drivedashboard.trafficagent.HedefAramaSonucu): Boolean {
+        val context = this
+        HedefDeposu.hedefiKaydet(context = context, hedef = target)
+        TrafikDurumDeposu.trafikDurumunuTemizle(context)
+        NavDestinationInbox.offer(
+            context,
+            PlaceResult(
+                id = "shared:${target.enlem},${target.boylam}",
+                name = target.ad,
+                subtitle = target.adres,
+                lat = target.enlem,
+                lon = target.boylam,
+                kind = "shared"
+            )
+        )
+        return startTrafficAgentForSharedDestination(context)
+    }
 
     private fun sharedPlaceFromIntent(i: Intent): SharedPlace? = when (i.action) {
         Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let {
@@ -1489,6 +1516,27 @@ class MainActivity : ComponentActivity() {
                 // Google/Yandex Haritalar'dan "Paylaş" ya da geo: ile gelen hedef:
                 // Trafik Ajanı'na kaydedilir, 3D haritada rota başlatılır, sürüş ekranı açılır.
                 val sharedPlaceScope = rememberCoroutineScope()
+
+                // Rota Seçici satırına dokunma: aynı zincir + sürüş ekranı + (isteğe bağlı) Google Navigasyon.
+                val startRouteSelectorTarget: (com.aldanmaz.drivedashboard.trafficagent.HedefAramaSonucu, Boolean) -> Unit =
+                    { target, withGoogle ->
+                        val agentStarted = applyRouteTarget(target)
+                        navController.navigate(ROUTE_DRIVE) {
+                            launchSingleTop = true
+                            popUpTo(ROUTE_DRIVE) { inclusive = false }
+                        }
+                        android.widget.Toast.makeText(
+                            context,
+                            if (agentStarted) "Rota: ${target.ad} (Trafik Ajanı başlatıldı)"
+                            else "Rota: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        if (withGoogle) {
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                launchGoogleNavigationTo(context, target.enlem, target.boylam)
+                            }, 1_200L)
+                        }
+                    }
                 val pendingPlaceIntent = incomingPlaceIntent.value
                 LaunchedEffect(pendingPlaceIntent, currentRoute) {
                     val placeIntent = pendingPlaceIntent ?: return@LaunchedEffect
@@ -1518,26 +1566,7 @@ class MainActivity : ComponentActivity() {
                             return@launch
                         }
 
-                        // Trafik Ajanı hedefi (Trafik Ajanı ekranı bir sonraki açılışta bunu okur).
-                        HedefDeposu.hedefiKaydet(context = context, hedef = target)
-                        TrafikDurumDeposu.trafikDurumunuTemizle(context)
-                        // 3D harita hedefi: kalıcı yazılır, canlı harita varsa anında rota hesaplanır.
-                        NavDestinationInbox.offer(
-                            context,
-                            PlaceResult(
-                                id = "shared:${target.enlem},${target.boylam}",
-                                name = target.ad,
-                                subtitle = target.adres,
-                                lat = target.enlem,
-                                lon = target.boylam,
-                                kind = "shared"
-                            )
-                        )
-                        val agentStarted = startTrafficAgentForSharedDestination(context)
-                        navController.navigate(ROUTE_DRIVE) {
-                            launchSingleTop = true
-                            popUpTo(ROUTE_DRIVE) { inclusive = false }
-                        }
+                        val agentStarted = applyRouteTarget(target)
                         toast(
                             if (agentStarted) "Hedef alındı, Trafik Ajanı başlatıldı: ${target.ad}"
                             else "Hedef alındı: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli; Trafik Ajanı ekranından bir kez izin verin."
@@ -1900,6 +1929,7 @@ class MainActivity : ComponentActivity() {
                             .getBoolean("enabled", true) && driveUiState.speedKmh >= 5
                         ProgramSettingsScreen(
                             isDrivingLocked = locked,
+                            onRouteSelector = { navController.navigate(ROUTE_ROTA_SECICI) { launchSingleTop = true } },
                             onAppearance = { navController.navigate(ROUTE_APPEARANCE_SETTINGS) { launchSingleTop = true } },
                             onHeaderLayout = { navController.navigate(ROUTE_HEADER_LAYOUT_SETTINGS) { launchSingleTop = true } },
                             onVehicleSystems = { navController.navigate(ROUTE_VEHICLE_SYSTEMS) { launchSingleTop = true } },
@@ -1915,6 +1945,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+
+                    composable(ROUTE_ROTA_SECICI) {
+                        RotaSeciciScreen(
+                            biasLat = driveUiState.latitude,
+                            biasLon = driveUiState.longitude,
+                            onStartRoute = { hedef, google -> startRouteSelectorTarget(hedef, google) },
+                            onBack = { safeBack() }
+                        )
+                    }
 
                     composable(ROUTE_SPECIAL_DAYS) {
                         SpecialDaysSettingsScreen(onBack = { safeBack() })
@@ -2007,7 +2046,27 @@ class MainActivity : ComponentActivity() {
                         AlertDialog(
                             onDismissRequest = { showNavigationChooser = false },
                             title = { Text("NAVİGASYON") },
-                            text = { Text("Bir navigasyon uygulaması seçin.") },
+                            text = {
+                                val rotalar = remember(showNavigationChooser) {
+                                    com.aldanmaz.drivedashboard.trafficagent.RotaSeciciDeposu.oku(context)
+                                        .withIndex().filter { it.value != null }
+                                }
+                                Column(Modifier.verticalScroll(rememberScrollState())) {
+                                    Text("Bir navigasyon uygulaması seçin.")
+                                    if (rotalar.isNotEmpty()) {
+                                        Text("ROTA SEÇİCİ", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                                        rotalar.forEach { (i, r) ->
+                                            TextButton(onClick = {
+                                                showNavigationChooser = false
+                                                startRouteSelectorTarget(
+                                                    r!!.hedefe(),
+                                                    com.aldanmaz.drivedashboard.trafficagent.RotaSeciciDeposu.googleNavDaBaslat(context)
+                                                )
+                                            }) { Text("${i + 1}. ${r!!.ad}") }
+                                        }
+                                    }
+                                }
+                            },
                             confirmButton = {
                                 TextButton(
                                     onClick = {
@@ -2535,6 +2594,9 @@ class MainActivity : ComponentActivity() {
 
         const val ROUTE_PROGRAM_SETTINGS =
             "program_settings"
+
+        const val ROUTE_ROTA_SECICI =
+            "rota_secici"
 
         const val ROUTE_SPECIAL_DAYS =
             "special_days"

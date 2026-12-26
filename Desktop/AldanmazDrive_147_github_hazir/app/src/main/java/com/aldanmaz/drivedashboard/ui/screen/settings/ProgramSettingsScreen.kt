@@ -60,6 +60,7 @@ import java.io.File
 @Composable
 fun ProgramSettingsScreen(
     isDrivingLocked: Boolean,
+    onRouteSelector: () -> Unit,
     onAppearance: () -> Unit,
     onHeaderLayout: () -> Unit,
     onVehicleSystems: () -> Unit,
@@ -143,6 +144,14 @@ fun ProgramSettingsScreen(
             }
         }
 
+        SettingsHubCard(
+            icon = "➤",
+            title = "ROTA SEÇİCİ",
+            subtitle = "20 hazır hedef: dokun, rota Trafik Ajanı, 3D harita ve Google'da başlasın",
+            accent = accent,
+            enabled = !isDrivingLocked,
+            onClick = onRouteSelector
+        )
         SettingsHubCard(
             icon = "◷",
             title = "GÖRÜNÜM & SAAT",
