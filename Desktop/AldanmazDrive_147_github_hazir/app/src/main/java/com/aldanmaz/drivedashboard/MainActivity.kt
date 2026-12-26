@@ -1558,7 +1558,7 @@ class MainActivity : ComponentActivity() {
                         toast("Hedef alınıyor…")
                         val target = ExternalPlaceResolver.resolve(
                             input = shared,
-                            biasLat = driveUiState.latitude,
+                            biasLat = driveUiState.latitude ?: 39.0,
                             biasLon = driveUiState.longitude
                         )
                         if (target == null) {
@@ -1948,8 +1948,8 @@ class MainActivity : ComponentActivity() {
 
                     composable(ROUTE_ROTA_SECICI) {
                         RotaSeciciScreen(
-                            biasLat = driveUiState.latitude,
-                            biasLon = driveUiState.longitude,
+                            biasLat = driveUiState.latitude ?: 39.0,
+                            biasLon = driveUiState.longitude ?: 35.0,
                             onStartRoute = { hedef, google -> startRouteSelectorTarget(hedef, google) },
                             onBack = { safeBack() }
                         )
