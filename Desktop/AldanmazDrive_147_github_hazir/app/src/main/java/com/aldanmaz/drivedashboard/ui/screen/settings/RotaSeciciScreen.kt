@@ -24,6 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +58,16 @@ fun RotaSeciciScreen(
     var googleNav by remember { mutableStateOf(RotaSeciciDeposu.googleNavDaBaslat(context)) }
     var duzenlenen by remember { mutableStateOf<Int?>(null) }
     var silinecek by remember { mutableStateOf<Int?>(null) }
+
+    var overlayOk by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) overlayOk = android.provider.Settings.canDrawOverlays(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     val ink = Color(0xFF111111)
     val line = Color(0xFF9A9A9A)
@@ -86,6 +100,29 @@ fun RotaSeciciScreen(
                 googleNav = it
                 RotaSeciciDeposu.googleNavDaBaslatAyarla(context, it)
             })
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (overlayOk) "Ana ekrana otomatik dönüş: izin verildi"
+                else "Ana ekrana otomatik dönüş için izin gerekli",
+                color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f)
+            )
+            if (!overlayOk) {
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }
+                }) { Text("İZİN VER", fontSize = 13.sp) }
+            }
         }
 
         // "Sayfa": beyaz zeminli, ince çizgili 20 satırlık tablo

@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * - Hedef önce kalıcı olarak yazılır; 3D harita henüz hiç açılmadıysa ilk açılışta geri yüklenir.
  * - [pending], harita ViewModel'i zaten canlıysa hedefi anında ona verir.
- * - [open3DRequest], sürüş ekranının 3D paneli kendiliğinden açmasını ister.
+ * - [open3DRequest] artık [offer] tarafından artırılmaz (3D harita kendiliğinden açılmaz).
  */
 object NavDestinationInbox {
 
@@ -26,7 +26,7 @@ object NavDestinationInbox {
             context.applicationContext.getSharedPreferences(NavViewModel.PREFS_NAME, Context.MODE_PRIVATE),
             place
         )
+        // 3D harita kendiliğinden açılmaz; hedef yüklenir, kullanıcı 3D harita ikonundan açar.
         pending.value = place
-        open3DRequest.value = open3DRequest.value + 1
     }
 }

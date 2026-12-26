@@ -226,6 +226,36 @@ class MainActivity : ComponentActivity() {
         return startTrafficAgentForSharedDestination(context)
     }
 
+    /**
+     * Google Navigasyon başladıktan sonra AldDrive'ı öne getirir. Android, arka plandaki uygulamanın
+     * ekran açmasını engelleyebilir; "diğer uygulamaların üzerinde göster" izni varsa 1 pikselik
+     * görünmez pencere ile bu kısıt aşılır.
+     */
+    private fun scheduleReturnToAldDrive(delayMs: Long) {
+        val ctx: android.content.Context = this
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val wm = ctx.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
+        var overlay: android.view.View? = null
+        if (android.provider.Settings.canDrawOverlays(ctx)) {
+            runCatching {
+                val v = android.view.View(ctx)
+                val lp = android.view.WindowManager.LayoutParams(
+                    1, 1,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    android.graphics.PixelFormat.TRANSLUCENT
+                )
+                wm.addView(v, lp)
+                overlay = v
+            }
+        }
+        handler.postDelayed({
+            bringAldanmazToFront(ctx)
+            handler.postDelayed({ overlay?.let { runCatching { wm.removeView(it) } } }, 2_000L)
+        }, delayMs)
+    }
+
     private fun sharedPlaceFromIntent(i: Intent): SharedPlace? = when (i.action) {
         Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let {
             SharedPlaceParser.parseSharedText(it, i.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -273,7 +303,7 @@ class MainActivity : ComponentActivity() {
                                 launchGoogleNavigationTo(this@MainActivity, target.enlem, target.boylam)
                             }, 1_200L)
                             // Google rotayı başlatınca AldDrive ana ekranı öne gelsin (Google küçük haritaya düşer).
-                            h.postDelayed({ bringAldanmazToFront(this@MainActivity) }, 4_500L)
+                            scheduleReturnToAldDrive(4_500L)
                         }
                     }
 
@@ -1602,6 +1632,7 @@ class MainActivity : ComponentActivity() {
                         if (fromGoogle) {
                             kotlinx.coroutines.delay(1_200L) // AldDrive sürüş ekranı önce açılsın
                             launchGoogleNavigationTo(context, target.enlem, target.boylam)
+                            scheduleReturnToAldDrive(3_300L)
                         }
                     }
                 }
