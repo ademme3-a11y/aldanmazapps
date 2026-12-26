@@ -117,6 +117,7 @@ object GeminiActionBridge {
         "open_traffic_agent",
         "open_navigation",
         "open_navigation_settings",
+        "start_saved_route",
         "open_google_navigation",
         "open_yandex_navigation",
         "google_maps_search",
@@ -239,6 +240,7 @@ object GeminiActionBridge {
             "uyarilar", "uyarılar", "uyari_gecmisi", "uyarı_geçmişi", "warning_history", "alerts" -> "open_warning_history"
             "traffic", "trafik", "traffic_agent", "trafik_ajani" -> "open_traffic_agent"
             "navigation", "navigate", "nav", "route", "rota", "harita", "maps", "open_maps" -> "open_navigation"
+            "start_saved_route", "saved_route", "rota_secici", "rota_seç", "rota_sec", "kayitli_rota", "kayıtlı_rota", "hazir_rota", "hazır_rota" -> "start_saved_route"
             "navigation_settings", "nav_settings", "adres_ayarlari", "adres_ayarları", "navigasyon_ayarlari", "navigasyon_ayarları" -> "open_navigation_settings"
             "google_navigation", "google_maps", "google_haritalar", "google_navigasyon", "google_sec", "google_seç", "googleyi_sec", "googleyi_seç" -> "open_google_navigation"
             "yandex_navigation", "yandex_maps", "yandex_haritalar", "yandex_navigasyon", "yandex_sec", "yandex_seç", "yandexi_sec", "yandexi_seç" -> "open_yandex_navigation"

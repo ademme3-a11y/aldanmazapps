@@ -253,6 +253,30 @@ class MainActivity : ComponentActivity() {
                 var trafficVoiceCommandRequestId by remember { mutableStateOf(0) }
                 var showNavigationChooser by rememberSaveable { mutableStateOf(false) }
 
+                // Rota Seçici satırına dokunma: aynı zincir + sürüş ekranı + (isteğe bağlı) Google Navigasyon.
+                val startRouteSelectorTarget: (com.aldanmaz.drivedashboard.trafficagent.HedefAramaSonucu, Boolean) -> Unit =
+                    { target, withGoogle ->
+                        val agentStarted = applyRouteTarget(target)
+                        navController.navigate(ROUTE_DRIVE) {
+                            launchSingleTop = true
+                            popUpTo(ROUTE_DRIVE) { inclusive = false }
+                        }
+                        android.widget.Toast.makeText(
+                            context,
+                            if (agentStarted) "Rota: ${target.ad} (Trafik Ajanı başlatıldı)"
+                            else "Rota: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        if (withGoogle) {
+                            val h = android.os.Handler(android.os.Looper.getMainLooper())
+                            h.postDelayed({
+                                launchGoogleNavigationTo(context, target.enlem, target.boylam)
+                            }, 1_200L)
+                            // Google rotayı başlatınca AldDrive ana ekranı öne gelsin (Google küçük haritaya düşer).
+                            h.postDelayed({ bringAldanmazToFront(context) }, 4_500L)
+                        }
+                    }
+
                 val safeBack: () -> Unit = {
                     when (currentRoute) {
                         null -> {
@@ -803,6 +827,24 @@ class MainActivity : ComponentActivity() {
                             "open_traffic_agent" -> navController.navigate(ROUTE_TRAFFIC_AGENT) { launchSingleTop = true }
                             "open_navigation" -> showNavigationChooser = true
                             "open_navigation_settings" -> navController.navigate(ROUTE_NAVIGATION) { launchSingleTop = true }
+                            "start_saved_route" -> {
+                                val saved = com.aldanmaz.drivedashboard.trafficagent.RotaSeciciDeposu.oku(context)
+                                val idx = command.value?.let { com.aldanmaz.drivedashboard.trafficagent.RotaListesi.sesliEsle(saved, it) }
+                                val row = idx?.let { saved[it] }
+                                if (row != null) {
+                                    showNavigationChooser = false
+                                    startRouteSelectorTarget(
+                                        row.hedefe(),
+                                        com.aldanmaz.drivedashboard.trafficagent.RotaSeciciDeposu.googleNavDaBaslat(context)
+                                    )
+                                } else {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Rota Seçici'de eşleşen tek bir rota bulunamadı: ${command.value.orEmpty()}",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                             "open_google_navigation" -> { showNavigationChooser = false; launchNavigationApp(context, "google") }
                             "open_yandex_navigation" -> { showNavigationChooser = false; launchNavigationApp(context, "yandex") }
                             "google_maps_search" -> command.value?.takeIf { it.isNotBlank() }?.let { showNavigationChooser = false; launchMapSearch(context, "google", it) }
@@ -1517,26 +1559,6 @@ class MainActivity : ComponentActivity() {
                 // Trafik Ajanı'na kaydedilir, 3D haritada rota başlatılır, sürüş ekranı açılır.
                 val sharedPlaceScope = rememberCoroutineScope()
 
-                // Rota Seçici satırına dokunma: aynı zincir + sürüş ekranı + (isteğe bağlı) Google Navigasyon.
-                val startRouteSelectorTarget: (com.aldanmaz.drivedashboard.trafficagent.HedefAramaSonucu, Boolean) -> Unit =
-                    { target, withGoogle ->
-                        val agentStarted = applyRouteTarget(target)
-                        navController.navigate(ROUTE_DRIVE) {
-                            launchSingleTop = true
-                            popUpTo(ROUTE_DRIVE) { inclusive = false }
-                        }
-                        android.widget.Toast.makeText(
-                            context,
-                            if (agentStarted) "Rota: ${target.ad} (Trafik Ajanı başlatıldı)"
-                            else "Rota: ${target.ad}. Trafik Ajanı için konum ve bildirim izni gerekli.",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                        if (withGoogle) {
-                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                                launchGoogleNavigationTo(context, target.enlem, target.boylam)
-                            }, 1_200L)
-                        }
-                    }
                 val pendingPlaceIntent = incomingPlaceIntent.value
                 LaunchedEffect(pendingPlaceIntent, currentRoute) {
                     val placeIntent = pendingPlaceIntent ?: return@LaunchedEffect

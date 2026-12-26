@@ -40,6 +40,37 @@ object RotaListesi {
         return liste.toMutableList().also { it[satir] = null }
     }
 
+    private fun norm(t: String): String =
+        t.lowercase(java.util.Locale("tr", "TR"))
+            .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
+            .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
+            .replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /**
+     * Sesle söylenen ifadeyi bir satırla eşler: "3" / "3. rota" (satır numarası) ya da ad.
+     * Ad eşleşmesi çekim eklerine toleranslıdır ("havalimanına" -> "Antalya Havalimanı").
+     * Belirsizse (birden çok eşit aday) null döner.
+     */
+    fun sesliEsle(liste: List<RotaSatiri?>, soylenen: String): Int? {
+        val q = norm(soylenen).replace(Regex("\\b(rota|rotasi|rotasina|rotaya|satir|numara|no|git|baslat|yol|tarifi)\\b"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        if (q.isEmpty()) return null
+        q.toIntOrNull()?.let { n -> return if (n in 1..SATIR_SAYISI && liste.getOrNull(n - 1) != null) n - 1 else null }
+        val qw = q.split(' ').filter { it.length >= 3 }
+        if (qw.isEmpty()) return null
+        var best = -1; var bestScore = 0; var tie = false
+        liste.forEachIndexed { i, r ->
+            if (r == null) return@forEachIndexed
+            val nw = norm(r.ad).split(' ').filter { it.isNotEmpty() }
+            val score = qw.count { w ->
+                nw.any { n -> n == w || (n.length >= 4 && w.startsWith(n)) || (w.length >= 4 && n.startsWith(w.take(maxOf(4, w.length - 3)))) }
+            }
+            if (score > bestScore) { best = i; bestScore = score; tie = false }
+            else if (score == bestScore && score > 0) tie = true
+        }
+        return if (bestScore > 0 && !tie) best else null
+    }
+
     fun doluSayisi(liste: List<RotaSatiri?>): Int = liste.count { it != null }
 }
 

@@ -38,4 +38,18 @@ class RotaListesiTest {
         assertSame(b, RotaListesi.sil(b, 99))
         assertEquals(20, RotaListesi.bos().size)
     }
+
+    @Test fun sesliEsleme() {
+        var l = RotaListesi.kaydet(RotaListesi.bos(), 0, ant)
+        l = RotaListesi.kaydet(l, 1, ant.copy(ad = "Liman Mahallesi"))
+        l = RotaListesi.kaydet(l, 2, ant.copy(ad = "Lara"))
+        assertEquals(0, RotaListesi.sesliEsle(l, "Antalya Havalimanına git"))
+        assertEquals(0, RotaListesi.sesliEsle(l, "havalimanı rotası"))
+        assertEquals(1, RotaListesi.sesliEsle(l, "Liman mahallesine"))
+        assertEquals(2, RotaListesi.sesliEsle(l, "Lara'ya"))
+        assertEquals(1, RotaListesi.sesliEsle(l, "2. rota"))
+        assertNull(RotaListesi.sesliEsle(l, "7"))
+        assertNull(RotaListesi.sesliEsle(l, "Kemer"))
+        assertNull(RotaListesi.sesliEsle(l, ""))
+    }
 }
