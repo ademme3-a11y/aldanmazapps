@@ -307,6 +307,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                com.aldanmaz.drivedashboard.trafficagent.RotaSeciciEylem.baslat = startRouteSelectorTarget
+
                 val safeBack: () -> Unit = {
                     when (currentRoute) {
                         null -> {

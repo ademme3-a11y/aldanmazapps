@@ -58,6 +58,8 @@ fun RotaSeciciScreen(
     var googleNav by remember { mutableStateOf(RotaSeciciDeposu.googleNavDaBaslat(context)) }
     var duzenlenen by remember { mutableStateOf<Int?>(null) }
     var silinecek by remember { mutableStateOf<Int?>(null) }
+    var kareDuzenle by remember { mutableStateOf(false) }
+    var kareSecili by remember { mutableStateOf<Int?>(null) }
 
     var overlayOk by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -125,6 +127,8 @@ fun RotaSeciciScreen(
             }
         }
 
+        TextButton(onClick = { kareDuzenle = true }) { Text("12 KARELİ ROTA SEÇ EKRANINI DÜZENLE (ad + görsel)", fontSize = 13.sp) }
+
         // "Sayfa": beyaz zeminli, ince çizgili 20 satırlık tablo
         Column(
             Modifier.fillMaxWidth().weight(1f)
@@ -185,6 +189,26 @@ fun RotaSeciciScreen(
             },
             onDismiss = { duzenlenen = null }
         )
+    }
+
+    if (kareDuzenle) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { kareDuzenle = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(Modifier.fillMaxSize().background(Color(0xFF0A0A0A)).padding(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { kareDuzenle = false }) { Text("‹ GERİ", fontSize = 16.sp) }
+                    Text("12 KARE: bir kareye dokun", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                com.aldanmaz.drivedashboard.ui.screen.drive.RotaKareGrid(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    duzenleModu = true,
+                    onKareTikla = { kareSecili = it }
+                )
+            }
+            kareSecili?.let { com.aldanmaz.drivedashboard.ui.screen.drive.RotaKareDuzenleDialog(it) { kareSecili = null } }
+        }
     }
 
     silinecek?.let { satir ->

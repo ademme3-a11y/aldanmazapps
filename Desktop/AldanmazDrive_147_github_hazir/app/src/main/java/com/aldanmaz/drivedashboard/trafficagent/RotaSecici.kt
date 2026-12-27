@@ -1,6 +1,7 @@
 package com.aldanmaz.drivedashboard.trafficagent
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Rota Seçici'deki tek bir hedef satırı. */
 data class RotaSatiri(
@@ -116,4 +117,108 @@ object RotaSeciciDeposu {
     fun googleNavDaBaslatAyarla(context: Context, deger: Boolean) {
         prefs(context).edit().putBoolean(ANAHTAR_GOOGLE, deger).apply()
     }
+}
+
+/**
+ * "Rota Seç" paneli zamanlaması (saf mantık, birim test edilir).
+ * - Uygulama açılınca panel [sureMs] (2 dk) görünür, sonra kaybolur.
+ * - Kısa duruşlar (yakıt vb.) durumu bozmaz: panel olduğu gibi devam eder / gizli kalır.
+ * - Araç [uzunDurusMs] (30 dk) kesintisiz hareketsiz kalırsa panel yeniden 2 dk görünür.
+ */
+class RotaSecZamanlayici(
+    private val sureMs: Long = 120_000L,
+    private val uzunDurusMs: Long = 1_800_000L
+) {
+    var gorunur: Boolean = false
+        private set
+    private var basladi = false
+    private var gorunurBaslangic = 0L
+    private var durusBaslangic: Long? = null
+
+    private fun goster(now: Long) { gorunur = true; gorunurBaslangic = now }
+
+    fun tick(now: Long, hareketsiz: Boolean): Boolean {
+        if (!basladi) { basladi = true; goster(now) }
+        if (hareketsiz) {
+            val d = durusBaslangic ?: now.also { durusBaslangic = it }
+            if (now - d >= uzunDurusMs) { goster(now); durusBaslangic = now }
+        } else {
+            durusBaslangic = null
+        }
+        if (gorunur && now - gorunurBaslangic >= sureMs) gorunur = false
+        return gorunur
+    }
+
+    fun kapat() { gorunur = false }
+
+    fun kalanMs(now: Long): Long = if (gorunur) maxOf(0L, sureMs - (now - gorunurBaslangic)) else 0L
+}
+
+/** Ekranların paylaştığı Rota Seç durumu. */
+object RotaSecDurum {
+    private val zamanlayici = RotaSecZamanlayici()
+    val gorunur = MutableStateFlow(false)
+    val kalanSn = MutableStateFlow(0)
+
+    fun tick(now: Long, hareketsiz: Boolean) {
+        gorunur.value = zamanlayici.tick(now, hareketsiz)
+        kalanSn.value = ((zamanlayici.kalanMs(now) + 999L) / 1000L).toInt()
+    }
+
+    fun kapat() {
+        zamanlayici.kapat()
+        gorunur.value = false
+        kalanSn.value = 0
+    }
+}
+
+/** MainActivity'nin rota başlatma işlevi; Rota Seç paneli buradan çağırır. */
+object RotaSeciciEylem {
+    @Volatile
+    var baslat: ((HedefAramaSonucu, Boolean) -> Unit)? = null
+}
+
+/** 12 karenin adı ve görseli. Görseller uygulama klasörüne küçültülerek kopyalanır. */
+object RotaKareDeposu {
+    const val KARE_SAYISI = 12
+    private const val PREFS = "rota_kareleri"
+
+    /** Her değişiklikte artar; paneller yeniden çizilir. */
+    val degisim = MutableStateFlow(0)
+
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun dosya(c: Context, i: Int) = java.io.File(c.applicationContext.filesDir, "rota_kare_$i.jpg")
+
+    fun adOku(c: Context, i: Int): String = prefs(c).getString("k${i}_ad", "") ?: ""
+
+    fun adYaz(c: Context, i: Int, ad: String) {
+        if (i !in 0 until KARE_SAYISI) return
+        prefs(c).edit().putString("k${i}_ad", ad.trim().take(40)).apply()
+        degisim.value = degisim.value + 1
+    }
+
+    fun gorselDosyasi(c: Context, i: Int): java.io.File? = dosya(c, i).takeIf { it.exists() }
+
+    fun gorselSil(c: Context, i: Int) {
+        runCatching { dosya(c, i).delete() }
+        degisim.value = degisim.value + 1
+    }
+
+    /** Seçilen görseli en fazla ~640 px'e küçültüp kaydeder. Başarılıysa true. */
+    fun gorselKaydet(c: Context, i: Int, uri: android.net.Uri): Boolean = runCatching<Boolean> {
+        if (i !in 0 until KARE_SAYISI) return false
+        val cr = c.contentResolver
+        val sinir = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, sinir) }
+        var ornek = 1
+        while (sinir.outWidth / ornek > 1280 || sinir.outHeight / ornek > 1280) ornek *= 2
+        val bmp = cr.openInputStream(uri)?.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = ornek })
+        } ?: return false
+        val oran = 640f / maxOf(bmp.width, bmp.height)
+        val kucuk = if (oran < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * oran).toInt().coerceAtLeast(1), (bmp.height * oran).toInt().coerceAtLeast(1), true) else bmp
+        dosya(c, i).outputStream().use { kucuk.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        degisim.value = degisim.value + 1
+        true
+    }.getOrDefault(false)
 }

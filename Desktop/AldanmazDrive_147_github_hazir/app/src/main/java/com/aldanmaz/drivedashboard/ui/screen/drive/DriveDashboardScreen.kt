@@ -353,6 +353,15 @@ fun DriveDashboardScreen(
     // Her istek yalnızca bir kez işlenir; sürüş ekranına sonradan dönüldüğünde panel yeniden açılmaz.
     val open3DRequest by com.aldanmaz.drivedashboard.nav.NavDestinationInbox.open3DRequest
         .collectAsState()
+    // Rota Seç zamanlaması: açılışta 2 dk, 30 dk üzeri duruşta yeniden 2 dk.
+    val rotaSecHiz by androidx.compose.runtime.rememberUpdatedState(speedKmh)
+    LaunchedEffect(Unit) {
+        while (true) {
+            com.aldanmaz.drivedashboard.trafficagent.RotaSecDurum.tick(System.currentTimeMillis(), rotaSecHiz < 3)
+            kotlinx.coroutines.delay(1_000L)
+        }
+    }
+
     LaunchedEffect(open3DRequest) {
         if (open3DRequest > com.aldanmaz.drivedashboard.nav.NavDestinationInbox.handledOpen3DRequest) {
             com.aldanmaz.drivedashboard.nav.NavDestinationInbox.handledOpen3DRequest = open3DRequest
@@ -4348,6 +4357,37 @@ private fun SunriseBlock(
 
 @Composable
 private fun VehicleModeCard(
+    modifier: Modifier,
+    vehicleMode: String,
+    selectedVehicleId: String,
+    customCarImageUri: String?,
+    customCaravanImageUri: String?,
+    speedWarningState: SpeedWarningState,
+    transientVehicleAlertMessage: String?,
+    obdAlertMessage: String?,
+    onVehicleModeChange: (String) -> Unit
+) {
+    // Uygulama açılınca ve 30 dk üzeri duruştan sonra 2 dakika "Rota Seç" kareleri araç alanının yerini alır.
+    val rotaSecGorunur by com.aldanmaz.drivedashboard.trafficagent.RotaSecDurum.gorunur.collectAsState()
+    if (rotaSecGorunur) {
+        RotaSecPanel(modifier)
+    } else {
+        VehicleModeCardContent(
+            modifier = modifier,
+            vehicleMode = vehicleMode,
+            selectedVehicleId = selectedVehicleId,
+            customCarImageUri = customCarImageUri,
+            customCaravanImageUri = customCaravanImageUri,
+            speedWarningState = speedWarningState,
+            transientVehicleAlertMessage = transientVehicleAlertMessage,
+            obdAlertMessage = obdAlertMessage,
+            onVehicleModeChange = onVehicleModeChange
+        )
+    }
+}
+
+@Composable
+private fun VehicleModeCardContent(
     modifier: Modifier,
     vehicleMode: String,
     selectedVehicleId: String,

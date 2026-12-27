@@ -52,4 +52,40 @@ class RotaListesiTest {
         assertNull(RotaListesi.sesliEsle(l, "Kemer"))
         assertNull(RotaListesi.sesliEsle(l, ""))
     }
+
+    @Test fun panelAcilistaGorunurIkiDakikaSonraKaybolur() {
+        val z = RotaSecZamanlayici()
+        assertEquals(true, z.tick(0, true))
+        assertEquals(true, z.tick(119_000, true))
+        assertEquals(false, z.tick(120_000, true))
+    }
+
+    @Test fun kisaDurusPaneliAcmaz() {
+        val z = RotaSecZamanlayici()
+        z.tick(0, false); z.tick(130_000, false)
+        assertEquals(false, z.tick(200_000, true))
+        assertEquals(false, z.tick(200_000 + 29 * 60_000L, true))
+    }
+
+    @Test fun otuzDakikaDurusPaneliYenidenAcarVeIkiDakikaSonraKapanir() {
+        val z = RotaSecZamanlayici()
+        z.tick(0, false); z.tick(130_000, false)
+        z.tick(200_000, true)
+        assertEquals(true, z.tick(200_000 + 30 * 60_000L, true))
+        assertEquals(false, z.tick(200_000 + 32 * 60_000L + 1, true))
+    }
+
+    @Test fun hareketDurusSayaciniSifirlar() {
+        val z = RotaSecZamanlayici()
+        z.tick(0, false); z.tick(130_000, false)
+        z.tick(200_000, true)
+        z.tick(200_000 + 20 * 60_000L, false)
+        assertEquals(false, z.tick(200_000 + 40 * 60_000L, true))
+    }
+
+    @Test fun kapatPaneliGizler() {
+        val z = RotaSecZamanlayici()
+        z.tick(0, true); z.kapat()
+        assertEquals(false, z.gorunur)
+    }
 }
