@@ -127,6 +127,10 @@ fun RotaSeciciScreen(
             }
         }
 
+        TextButton(onClick = {
+            com.aldanmaz.drivedashboard.trafficagent.RotaSecDurum.goster(System.currentTimeMillis())
+            onBack()
+        }) { Text("RS PANELİNİ ŞİMDİ ANA EKRANDA GÖSTER", fontSize = 13.sp) }
         TextButton(onClick = { kareDuzenle = true }) { Text("12 KARELİ ROTA SEÇ EKRANINI DÜZENLE (ad + görsel)", fontSize = 13.sp) }
 
         // "Sayfa": beyaz zeminli, ince çizgili 20 satırlık tablo

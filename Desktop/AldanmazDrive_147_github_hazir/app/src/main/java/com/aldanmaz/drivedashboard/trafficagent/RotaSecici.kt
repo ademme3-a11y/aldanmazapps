@@ -135,7 +135,7 @@ class RotaSecZamanlayici(
     private var gorunurBaslangic = 0L
     private var durusBaslangic: Long? = null
 
-    private fun goster(now: Long) { gorunur = true; gorunurBaslangic = now }
+    fun goster(now: Long) { basladi = true; gorunur = true; gorunurBaslangic = now }
 
     fun tick(now: Long, hareketsiz: Boolean): Boolean {
         if (!basladi) { basladi = true; goster(now) }
@@ -170,6 +170,13 @@ object RotaSecDurum {
         if (duzenleniyor) zamanlayici.uzat(now)
         gorunur.value = zamanlayici.tick(now, hareketsiz)
         kalanSn.value = ((zamanlayici.kalanMs(now) + 999L) / 1000L).toInt()
+    }
+
+    /** Paneli hemen 2 dakika göster (Rota Seçici ekranındaki düğme). */
+    fun goster(now: Long) {
+        zamanlayici.goster(now)
+        gorunur.value = true
+        kalanSn.value = 120
     }
 
     fun kapat() {
@@ -213,12 +220,15 @@ object RotaKareDeposu {
         degisim.value = degisim.value + 1
     }
 
-    /** Karenin rotası: önce bağlı satır, yoksa (eski kayıt) kare adına göre eşleşme. */
+    /** Karenin rotası: bağlı satır; yoksa kare adına göre eşleşme; ad da yoksa Rota Seçici'deki aynı numaralı satır. */
     fun rotaBul(c: Context, i: Int): RotaSatiri? {
         val kayitli = RotaSeciciDeposu.oku(c)
         val bagli = satirOku(c, i)
         if (bagli >= 0) return kayitli.getOrNull(bagli)
-        return RotaListesi.sesliEsle(kayitli, adOku(c, i))?.let { kayitli[it] }
+        val adlaBulunan = RotaListesi.sesliEsle(kayitli, adOku(c, i))?.let { kayitli[it] }
+        if (adlaBulunan != null) return adlaBulunan
+        // Hiç ayar yapılmadıysa kare N = Rota Seçici N. satır.
+        return if (adOku(c, i).isBlank()) kayitli.getOrNull(i) else null
     }
 
     fun gorselDosyasi(c: Context, i: Int): java.io.File? = dosya(c, i).takeIf { it.exists() }
