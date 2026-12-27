@@ -197,6 +197,23 @@ object RotaKareDeposu {
         degisim.value = degisim.value + 1
     }
 
+    /** Karenin bağlı olduğu Rota Seçici satırı (0-19), yoksa -1. */
+    fun satirOku(c: Context, i: Int): Int = prefs(c).getInt("k${i}_row", -1)
+
+    fun satirYaz(c: Context, i: Int, satir: Int) {
+        if (i !in 0 until KARE_SAYISI) return
+        prefs(c).edit().putInt("k${i}_row", if (satir in 0 until RotaListesi.SATIR_SAYISI) satir else -1).apply()
+        degisim.value = degisim.value + 1
+    }
+
+    /** Karenin rotası: önce bağlı satır, yoksa (eski kayıt) kare adına göre eşleşme. */
+    fun rotaBul(c: Context, i: Int): RotaSatiri? {
+        val kayitli = RotaSeciciDeposu.oku(c)
+        val bagli = satirOku(c, i)
+        if (bagli >= 0) return kayitli.getOrNull(bagli)
+        return RotaListesi.sesliEsle(kayitli, adOku(c, i))?.let { kayitli[it] }
+    }
+
     fun gorselDosyasi(c: Context, i: Int): java.io.File? = dosya(c, i).takeIf { it.exists() }
 
     fun gorselSil(c: Context, i: Int) {

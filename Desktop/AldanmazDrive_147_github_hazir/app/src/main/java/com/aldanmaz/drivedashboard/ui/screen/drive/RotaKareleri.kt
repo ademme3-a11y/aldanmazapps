@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -64,15 +68,18 @@ fun RotaKareGrid(
     BoxWithConstraints(modifier) {
         val kol = if (maxWidth >= maxHeight) 4 else 3
         val satir = RotaKareDeposu.KARE_SAYISI / kol
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (r in 0 until satir) {
                 Row(
                     Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     for (c in 0 until kol) {
                         val i = r * kol + c
-                        val ad = remember(surum, i) { RotaKareDeposu.adOku(context, i) }
+                        val etiket = remember(surum, i) {
+                            RotaKareDeposu.adOku(context, i).ifBlank { RotaKareDeposu.rotaBul(context, i)?.ad.orEmpty() }
+                        }
+                        val ad = etiket
                         val gorsel by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, surum, i) {
                             value = withContext(Dispatchers.IO) {
                                 RotaKareDeposu.gorselDosyasi(context, i)?.let {
@@ -80,14 +87,14 @@ fun RotaKareGrid(
                                 }
                             }
                         }
-                        val aktif = ad.isNotBlank()
+                        val aktif = remember(surum, i) { RotaKareDeposu.rotaBul(context, i) != null || etiket.isNotBlank() }
                         Box(
                             Modifier.weight(1f).fillMaxHeight()
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (aktif) Color(0xFF1E2A33) else Color(0xFF12171B))
                                 .border(1.dp, if (aktif) Color(0xFF3FA7FF) else Color(0xFF2A3036), RoundedCornerShape(8.dp))
                                 .combinedClickable(
-                                    enabled = aktif || duzenleModu,
+                                    enabled = true,
                                     onClick = { onKareTikla(i) },
                                     onLongClick = { onKareUzunBas(i) }
                                 ),
@@ -99,9 +106,9 @@ fun RotaKareGrid(
                             if (gorsel == null && !aktif && duzenleModu) {
                                 Text("+", color = Color(0xFF6B7782), fontSize = 22.sp, modifier = Modifier.align(Alignment.Center))
                             }
-                            if (aktif) {
+                            if (etiket.isNotBlank()) {
                                 Text(
-                                    ad, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                    etiket, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.fillMaxWidth().background(Color(0xAA000000)).padding(horizontal = 3.dp, vertical = 2.dp)
                                 )
@@ -114,32 +121,34 @@ fun RotaKareGrid(
     }
 }
 
-/** Sürüş ekranındaki "Araç modu" alanının yerini 2 dakika alan Rota Seç paneli. */
+/** Sürüş ekranındaki "Araç modu" alanının yerini 2 dakika alan RS (Rota Seçici) paneli. Süre ekranda gösterilmez. */
 @Composable
 fun RotaSecPanel(modifier: Modifier) {
     val context = LocalContext.current
-    val kalanSn by RotaSecDurum.kalanSn.collectAsState()
     var duzenlenen by remember { mutableStateOf<Int?>(null) }
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B0F12)).padding(4.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ROTA SEÇ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text("${kalanSn / 60}:${(kalanSn % 60).toString().padStart(2, '0')}", color = Color(0xFF9AA5AE), fontSize = 11.sp)
-            TextButton(onClick = { RotaSecDurum.kapat() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                Text("✕", fontSize = 14.sp)
-            }
+    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0F12)).padding(2.dp)) {
+        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("RS", color = Color(0xFF3FA7FF), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
+            Text("✕", color = Color(0xFF9AA5AE), fontSize = 14.sp,
+                modifier = Modifier.clickable { RotaSecDurum.kapat() }.padding(horizontal = 12.dp))
         }
         RotaKareGrid(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             duzenleModu = false,
             onKareTikla = { i ->
-                val ad = RotaKareDeposu.adOku(context, i)
-                val kayitli = RotaSeciciDeposu.oku(context)
-                val satir = RotaListesi.sesliEsle(kayitli, ad)?.let { kayitli[it] }
-                if (satir == null) {
-                    android.widget.Toast.makeText(context, "Rota Seçici'de \"$ad\" ile eşleşen tek bir rota yok.", android.widget.Toast.LENGTH_LONG).show()
-                } else {
-                    RotaSecDurum.kapat()
-                    RotaSeciciEylem.baslat?.invoke(satir.hedefe(), RotaSeciciDeposu.googleNavDaBaslat(context))
+                val satir = RotaKareDeposu.rotaBul(context, i)
+                val baslat = RotaSeciciEylem.baslat
+                when {
+                    satir == null -> android.widget.Toast.makeText(
+                        context, "Bu kare bir rotaya bağlı değil. Uzun basıp rota seçin.", android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    baslat == null -> android.widget.Toast.makeText(
+                        context, "Rota başlatıcı hazır değil, tekrar deneyin.", android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    else -> {
+                        RotaSecDurum.kapat()
+                        baslat(satir.hedefe(), RotaSeciciDeposu.googleNavDaBaslat(context))
+                    }
                 }
             },
             onKareUzunBas = { duzenlenen = it }
@@ -155,6 +164,8 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var ad by remember { mutableStateOf(RotaKareDeposu.adOku(context, index)) }
     var mesaj by remember { mutableStateOf("") }
+    var bagliSatir by remember { mutableStateOf(RotaKareDeposu.satirOku(context, index)) }
+    val kayitli = remember { RotaSeciciDeposu.oku(context) }
     val secici = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) { RotaKareDeposu.gorselKaydet(context, index, uri) }
@@ -165,12 +176,28 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("${index + 1}. KARE") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = ad, onValueChange = { ad = it }, singleLine = true,
-                    label = { Text("Rota adı (Rota Seçici'deki ad)") },
+                    label = { Text("Karedeki yazı (boşsa rota adı yazılır)") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text("Rota (Rota Seçici satırı):", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (kayitli.all { it == null }) Text("Rota Seçici'de henüz kayıtlı rota yok.", fontSize = 12.sp)
+                kayitli.forEachIndexed { n, r ->
+                    if (r != null) {
+                        Text(
+                            (if (bagliSatir == n) "● " else "○ ") + "${n + 1}. ${r.ad}",
+                            fontSize = 14.sp,
+                            fontWeight = if (bagliSatir == n) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                bagliSatir = n
+                                if (ad.isBlank()) ad = r.ad
+                            }.padding(vertical = 6.dp)
+                        )
+                    }
+                }
+                if (bagliSatir >= 0) TextButton(onClick = { bagliSatir = -1 }) { Text("BAĞLANTIYI KALDIR") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { secici.launch("image/*") }) { Text("GÖRSEL SEÇ") }
                     TextButton(onClick = { RotaKareDeposu.gorselSil(context, index); mesaj = "Görsel kaldırıldı." }) { Text("GÖRSELİ KALDIR") }
@@ -179,7 +206,7 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { RotaKareDeposu.adYaz(context, index, ad); onDismiss() }) { Text("KAYDET") }
+            TextButton(onClick = { RotaKareDeposu.adYaz(context, index, ad); RotaKareDeposu.satirYaz(context, index, bagliSatir); onDismiss() }) { Text("KAYDET") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("KAPAT") } }
     )
