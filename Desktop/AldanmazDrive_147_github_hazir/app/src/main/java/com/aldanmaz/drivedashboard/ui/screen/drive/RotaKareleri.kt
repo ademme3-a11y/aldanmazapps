@@ -166,11 +166,28 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
     var mesaj by remember { mutableStateOf("") }
     var bagliSatir by remember { mutableStateOf(RotaKareDeposu.satirOku(context, index)) }
     val kayitli = remember { RotaSeciciDeposu.oku(context) }
-    val secici = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+    fun kaydet(uri: android.net.Uri?) {
+        if (uri == null) return
+        scope.launch {
             val ok = withContext(Dispatchers.IO) { RotaKareDeposu.gorselKaydet(context, index, uri) }
             mesaj = if (ok) "Görsel kaydedildi." else "Görsel okunamadı."
         }
+    }
+    // Bazı multimedya cihazlarında dosya seçici yoktur; sırayla denenir, hiçbiri yoksa mesaj gösterilir.
+    val belgeSecici = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { kaydet(it) }
+    val icerikSecici = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { kaydet(it) }
+    val galeriSecici = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { kaydet(it.data?.data) }
+    fun gorselSec() {
+        val yollar = listOf<() -> Unit>(
+            { belgeSecici.launch(arrayOf("image/*")) },
+            { icerikSecici.launch("image/*") },
+            { galeriSecici.launch(android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)) }
+        )
+        for (yol in yollar) {
+            val acildi = runCatching { yol() }.isSuccess
+            if (acildi) return
+        }
+        mesaj = "Bu cihazda görsel/dosya seçici bulunamadı."
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -199,7 +216,7 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
                 }
                 if (bagliSatir >= 0) TextButton(onClick = { bagliSatir = -1 }) { Text("BAĞLANTIYI KALDIR") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { secici.launch(arrayOf("image/*")) }) { Text("GÖRSEL SEÇ") }
+                    TextButton(onClick = { gorselSec() }) { Text("GÖRSEL SEÇ") }
                     TextButton(onClick = { RotaKareDeposu.gorselSil(context, index); mesaj = "Görsel kaldırıldı." }) { Text("GÖRSELİ KALDIR") }
                 }
                 if (mesaj.isNotBlank()) Text(mesaj, fontSize = 12.sp)
