@@ -127,10 +127,11 @@ fun RotaSecPanel(modifier: Modifier) {
     val context = LocalContext.current
     var duzenlenen by remember { mutableStateOf<Int?>(null) }
     Column(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0F12)).padding(2.dp)) {
-        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("RS", color = Color(0xFF3FA7FF), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
+        Box(Modifier.fillMaxWidth().height(20.dp)) {
+            Text("RS", color = Color(0xFF3FA7FF), fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.Center))
             Text("✕", color = Color(0xFF9AA5AE), fontSize = 14.sp,
-                modifier = Modifier.clickable { RotaSecDurum.kapat() }.padding(horizontal = 12.dp))
+                modifier = Modifier.align(Alignment.CenterEnd).clickable { RotaSecDurum.kapat() }.padding(horizontal = 12.dp))
         }
         RotaKareGrid(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -153,6 +154,11 @@ fun RotaSecPanel(modifier: Modifier) {
             },
             onKareUzunBas = { duzenlenen = it }
         )
+    }
+    // Düzenleme açıkken panel kaybolmaz; kapanınca 2 dakikalık süre baştan işler.
+    androidx.compose.runtime.DisposableEffect(duzenlenen != null) {
+        RotaSecDurum.duzenleniyor = duzenlenen != null
+        onDispose { RotaSecDurum.duzenleniyor = false }
     }
     duzenlenen?.let { RotaKareDuzenleDialog(it) { duzenlenen = null } }
 }

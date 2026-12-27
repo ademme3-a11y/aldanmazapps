@@ -151,6 +151,9 @@ class RotaSecZamanlayici(
 
     fun kapat() { gorunur = false }
 
+    /** Görünürken süreyi baştan başlatır (kullanıcı düzenleme yaparken panel kaybolmasın). */
+    fun uzat(now: Long) { if (gorunur) gorunurBaslangic = now }
+
     fun kalanMs(now: Long): Long = if (gorunur) maxOf(0L, sureMs - (now - gorunurBaslangic)) else 0L
 }
 
@@ -160,7 +163,11 @@ object RotaSecDurum {
     val gorunur = MutableStateFlow(false)
     val kalanSn = MutableStateFlow(0)
 
+    @Volatile
+    var duzenleniyor: Boolean = false
+
     fun tick(now: Long, hareketsiz: Boolean) {
+        if (duzenleniyor) zamanlayici.uzat(now)
         gorunur.value = zamanlayici.tick(now, hareketsiz)
         kalanSn.value = ((zamanlayici.kalanMs(now) + 999L) / 1000L).toInt()
     }

@@ -88,4 +88,11 @@ class RotaListesiTest {
         z.tick(0, true); z.kapat()
         assertEquals(false, z.gorunur)
     }
+
+    @Test fun uzatSureyiBastanBaslatir() {
+        val z = RotaSecZamanlayici()
+        z.tick(0, false); z.uzat(100_000)
+        assertEquals(true, z.tick(200_000, false))
+        assertEquals(false, z.tick(220_000, false))
+    }
 }
