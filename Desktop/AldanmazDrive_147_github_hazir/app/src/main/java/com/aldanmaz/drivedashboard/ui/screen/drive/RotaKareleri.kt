@@ -106,7 +106,7 @@ fun RotaKareGrid(
                             if (gorsel == null && !aktif && duzenleModu) {
                                 Text("+", color = Color(0xFF6B7782), fontSize = 22.sp, modifier = Modifier.align(Alignment.Center))
                             }
-                            if (etiket.isNotBlank()) {
+                            if (etiket.isNotBlank() && gorsel == null) {
                                 Text(
                                     etiket, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -121,18 +121,12 @@ fun RotaKareGrid(
     }
 }
 
-/** Sürüş ekranındaki "Araç modu" alanının yerini 2 dakika alan RS (Rota Seçici) paneli. Süre ekranda gösterilmez. */
+/** Sürüş ekranındaki "Araç modu" alanının yerini 2 dakika alan RS (Rota Seçici) paneli: yalnızca 12 kare, başlık/süre/✕ yok. */
 @Composable
 fun RotaSecPanel(modifier: Modifier) {
     val context = LocalContext.current
     var duzenlenen by remember { mutableStateOf<Int?>(null) }
-    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0F12)).padding(2.dp)) {
-        Box(Modifier.fillMaxWidth().height(20.dp)) {
-            Text("RS", color = Color(0xFF3FA7FF), fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                modifier = Modifier.align(Alignment.Center))
-            Text("✕", color = Color(0xFF9AA5AE), fontSize = 14.sp,
-                modifier = Modifier.align(Alignment.CenterEnd).clickable { RotaSecDurum.kapat() }.padding(horizontal = 12.dp))
-        }
+    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0F12)).padding(1.dp)) {
         RotaKareGrid(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             duzenleModu = false,
@@ -172,7 +166,7 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
     var mesaj by remember { mutableStateOf("") }
     var bagliSatir by remember { mutableStateOf(RotaKareDeposu.satirOku(context, index)) }
     val kayitli = remember { RotaSeciciDeposu.oku(context) }
-    val secici = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val secici = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) { RotaKareDeposu.gorselKaydet(context, index, uri) }
             mesaj = if (ok) "Görsel kaydedildi." else "Görsel okunamadı."
@@ -205,7 +199,7 @@ fun RotaKareDuzenleDialog(index: Int, onDismiss: () -> Unit) {
                 }
                 if (bagliSatir >= 0) TextButton(onClick = { bagliSatir = -1 }) { Text("BAĞLANTIYI KALDIR") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { secici.launch("image/*") }) { Text("GÖRSEL SEÇ") }
+                    TextButton(onClick = { secici.launch(arrayOf("image/*")) }) { Text("GÖRSEL SEÇ") }
                     TextButton(onClick = { RotaKareDeposu.gorselSil(context, index); mesaj = "Görsel kaldırıldı." }) { Text("GÖRSELİ KALDIR") }
                 }
                 if (mesaj.isNotBlank()) Text(mesaj, fontSize = 12.sp)
