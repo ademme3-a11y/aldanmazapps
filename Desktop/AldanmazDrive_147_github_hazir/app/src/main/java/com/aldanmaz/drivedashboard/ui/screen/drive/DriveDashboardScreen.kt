@@ -2423,48 +2423,13 @@ private fun NearbyHeaderButton(
     modifier: Modifier = Modifier
 ) {
     HeaderStandardCard(modifier = modifier, onClick = onClick) {
-        // 3B görünümlü büyüteç: gölge, parlak çerçeve, camsı mercek, kabartmalı sap.
-        Canvas(Modifier.size(50.dp)) {
-            val w = size.width
-            val cx = w * .40f
-            val cy = w * .40f
-            val r = w * .27f
-            val shadow = Offset(w * .035f, w * .05f)
-            val gradient = androidx.compose.ui.graphics.Brush
-
-            // Sap
-            val handleStart = Offset(cx + r * .74f, cy + r * .74f)
-            val handleEnd = Offset(w * .90f, w * .90f)
-            drawLine(Color(0x66000000), handleStart + shadow, handleEnd + shadow, w * .17f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(Color(0xFF1B2530), handleStart, handleEnd, w * .17f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(
-                brush = gradient.linearGradient(listOf(Color(0xFF7D8E9E), Color(0xFF34424F)), Offset(handleStart.x, handleStart.y), Offset(handleEnd.x, handleEnd.y)),
-                start = handleStart, end = handleEnd, strokeWidth = w * .12f, cap = androidx.compose.ui.graphics.StrokeCap.Round
-            )
-            drawLine(Color(0x66FFFFFF), handleStart + Offset(-w * .02f, -w * .02f), handleEnd + Offset(-w * .02f, -w * .02f), w * .028f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-
-            // Çerçeve gölgesi ve çerçeve
-            drawCircle(Color(0x66000000), r * 1.12f, Offset(cx, cy) + shadow)
-            drawCircle(
-                brush = gradient.linearGradient(listOf(Color(0xFFE6FBFF), CyanAccent, Color(0xFF0B5A73)), Offset(cx - r, cy - r), Offset(cx + r, cy + r)),
-                radius = r * 1.12f, center = Offset(cx, cy)
-            )
-            // Mercek (cam)
-            drawCircle(
-                brush = gradient.radialGradient(
-                    listOf(Color(0xFFBFF3FF), Color(0xFF3B9CC0), Color(0xFF0A3A55)),
-                    center = Offset(cx - r * .35f, cy - r * .35f), radius = r * 1.35f
-                ),
-                radius = r * .88f, center = Offset(cx, cy)
-            )
-            // Parlama
-            drawArc(
-                color = Color(0xCCFFFFFF), startAngle = 200f, sweepAngle = 70f, useCenter = false,
-                topLeft = Offset(cx - r * .62f, cy - r * .62f), size = androidx.compose.ui.geometry.Size(r * 1.24f, r * 1.24f),
-                style = Stroke(width = w * .035f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            )
-            drawCircle(Color(0xBBFFFFFF), w * .022f, Offset(cx + r * .30f, cy - r * .45f))
-        }
+        // Gerçek büyüteç görseli (altın çerçeve ve uçlar), kartı tam dolduracak şekilde.
+        Image(
+            painter = painterResource(R.drawable.icon_search_magnifier),
+            contentDescription = "Çevrede ara",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(3.dp)
+        )
     }
 }
 
