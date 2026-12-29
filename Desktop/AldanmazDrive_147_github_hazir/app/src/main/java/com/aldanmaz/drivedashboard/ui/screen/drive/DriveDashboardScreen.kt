@@ -2423,12 +2423,12 @@ private fun NearbyHeaderButton(
     modifier: Modifier = Modifier
 ) {
     HeaderStandardCard(modifier = modifier, onClick = onClick) {
-        // Gerçek büyüteç görseli (altın çerçeve ve uçlar), kartı tam dolduracak şekilde.
+        // "Bul" yazılı jöle büyüteç görseli, düğme çerçevesini boşluksuz dolduracak şekilde.
         Image(
             painter = painterResource(R.drawable.icon_search_magnifier),
             contentDescription = "Çevrede ara",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(3.dp)
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
