@@ -8,6 +8,13 @@ import android.location.Location
 import android.location.LocationManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import com.aldanmaz.drivedashboard.trafficagent.YakinKategori
+import com.aldanmaz.drivedashboard.trafficagent.YakinKategoriDeposu
+import com.aldanmaz.drivedashboard.trafficagent.YakinKategoriListesi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -54,23 +61,36 @@ private fun googleYolTarifi(context: Context, yer: YakinYer): Boolean {
 @Composable
 fun YakinYerlerDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var durum by remember { mutableStateOf("Konum alınıyor…") }
+    var kategoriler by remember { mutableStateOf(YakinKategoriDeposu.oku(context)) }
+    var secilen by remember { mutableStateOf<YakinKategori?>(null) }
+    var duzenleModu by remember { mutableStateOf(false) }
+    var duzenlenen by remember { mutableStateOf<Int?>(null) } // -1 = yeni ekle
+    var durum by remember { mutableStateOf("") }
     var yerler by remember { mutableStateOf<List<YakinYer>>(emptyList()) }
     var yaricapNotu by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        val k = sonKonum(context)
-        if (k == null) {
+    fun kaydet(yeni: List<YakinKategori>) {
+        kategoriler = yeni
+        YakinKategoriDeposu.yaz(context, yeni)
+    }
+
+    fun aramaBaslat(k: YakinKategori) {
+        secilen = k
+        yerler = emptyList()
+        yaricapNotu = ""
+        val konum = sonKonum(context)
+        if (konum == null) {
             durum = "Konum alınamadı. Konum izni ve GPS açık olmalı."
-            return@LaunchedEffect
+            return
         }
-        durum = "Çevre aranıyor…"
+        durum = "${k.etiket} aranıyor…"
         YakinYerlerClient.ara(
-            enlem = k.latitude,
-            boylam = k.longitude,
+            enlem = konum.latitude,
+            boylam = konum.longitude,
+            kategori = k,
             basarili = { liste, yaricap ->
                 yerler = liste
-                durum = if (liste.isEmpty()) "500 m çevrede yer bulunamadı." else ""
+                durum = if (liste.isEmpty()) "500 m çevrede ${k.etiket.lowercase()} bulunamadı." else ""
                 yaricapNotu = if (liste.isNotEmpty() && yaricap > 100) "100 m çevrede yer çıkmadı, arama $yaricap m'ye genişletildi." else ""
             },
             hata = { durum = it }
@@ -79,24 +99,82 @@ fun YakinYerlerDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ÇEVREDE ARA") },
+        title = { Text(secilen?.let { "ÇEVREDE ARA: ${it.etiket}" } ?: "ÇEVREDE ARA") },
         text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                if (durum.isNotBlank()) Text(durum, fontSize = 14.sp)
-                if (yaricapNotu.isNotBlank()) Text(yaricapNotu, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
-                yerler.forEach { y ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable {
-                            if (googleYolTarifi(context, y)) onDismiss()
-                            else android.widget.Toast.makeText(context, "Harita uygulaması açılamadı.", android.widget.Toast.LENGTH_LONG).show()
-                        }.padding(vertical = 7.dp)
-                    ) {
-                        Text(y.ad, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("${y.kategori} · ${y.mesafeMetre} m" + if (y.adres.isNotBlank()) " · ${y.adres}" else "", fontSize = 12.sp)
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                val k = secilen
+                if (k == null) {
+                    Text(if (duzenleModu) "Bir seçeneğe dokun: değiştir." else "Ne arıyorsun? Bir seçeneğe dokun.", fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    kategoriler.forEachIndexed { i, kat ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                if (duzenleModu) duzenlenen = i else aramaBaslat(kat)
+                            }.padding(vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(kat.etiket, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            if (duzenleModu) {
+                                Text("SİL", color = Color(0xFFC62828), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { kaydet(YakinKategoriListesi.sil(kategoriler, i)) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                    if (kategoriler.isEmpty()) Text("Seçenek yok. DÜZENLE ile ekleyebilirsin.", fontSize = 13.sp)
+                    if (duzenleModu) {
+                        TextButton(onClick = { duzenlenen = -1 }) { Text("+ SEÇENEK EKLE") }
+                        TextButton(onClick = { YakinKategoriDeposu.varsayilanaDon(context); kategoriler = YakinKategoriDeposu.oku(context) }) { Text("VARSAYILANA DÖN") }
+                    }
+                } else {
+                    TextButton(onClick = { secilen = null; yerler = emptyList(); durum = ""; yaricapNotu = "" }) { Text("‹ SEÇENEKLER") }
+                    if (durum.isNotBlank()) Text(durum, fontSize = 14.sp)
+                    if (yaricapNotu.isNotBlank()) Text(yaricapNotu, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    yerler.forEach { y ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable {
+                                if (googleYolTarifi(context, y)) onDismiss()
+                                else android.widget.Toast.makeText(context, "Harita uygulaması açılamadı.", android.widget.Toast.LENGTH_LONG).show()
+                            }.padding(vertical = 7.dp)
+                        ) {
+                            Text(y.ad, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("${y.mesafeMetre} m" + if (y.adres.isNotBlank()) " · ${y.adres}" else "", fontSize = 12.sp)
+                        }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("KAPAT") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("KAPAT") } },
+        dismissButton = {
+            if (secilen == null) {
+                TextButton(onClick = { duzenleModu = !duzenleModu }) { Text(if (duzenleModu) "BİTTİ" else "DÜZENLE") }
+            }
+        }
     )
+
+    duzenlenen?.let { sira ->
+        val mevcut = kategoriler.getOrNull(sira)
+        var etiket by remember(sira) { mutableStateOf(mevcut?.etiket ?: "") }
+        var sorgu by remember(sira) { mutableStateOf(mevcut?.sorgu ?: "") }
+        AlertDialog(
+            onDismissRequest = { duzenlenen = null },
+            title = { Text(if (mevcut == null) "SEÇENEK EKLE" else "SEÇENEĞİ DEĞİŞTİR") },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = etiket, onValueChange = { etiket = it }, singleLine = true,
+                        label = { Text("Listede görünen ad (örn. Eczane)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = sorgu, onValueChange = { sorgu = it }, singleLine = true,
+                        label = { Text("Aranacak sözcük (boşsa ad kullanılır)") }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    kaydet(
+                        if (mevcut == null) YakinKategoriListesi.ekle(kategoriler, etiket, sorgu)
+                        else YakinKategoriListesi.degistir(kategoriler, sira, etiket, sorgu)
+                    )
+                    duzenlenen = null
+                }) { Text("KAYDET") }
+            },
+            dismissButton = { TextButton(onClick = { duzenlenen = null }) { Text("VAZGEÇ") } }
+        )
+    }
 }

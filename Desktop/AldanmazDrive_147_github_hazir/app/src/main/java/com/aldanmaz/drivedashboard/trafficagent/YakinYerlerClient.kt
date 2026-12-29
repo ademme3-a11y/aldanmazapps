@@ -8,8 +8,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 data class YakinYer(
@@ -29,26 +27,83 @@ object YakinYerListesi {
             .sortedBy { it.mesafeMetre }
 }
 
+/** Çevrede Ara seçeneği: listede görünen ad ve TomTom'a gönderilen arama sözcüğü. */
+data class YakinKategori(val etiket: String, val sorgu: String)
+
+/** Seçenek listesi işlemleri (saf mantık, birim test edilir). */
+object YakinKategoriListesi {
+    const val EN_COK = 40
+
+    val varsayilan: List<YakinKategori> = listOf(
+        YakinKategori("Park yeri", "otopark"),
+        YakinKategori("Lokanta", "restoran"),
+        YakinKategori("Cami", "cami"),
+        YakinKategori("Petrol istasyonu", "benzin istasyonu"),
+        YakinKategori("Fırın", "fırın"),
+        YakinKategori("Market", "market"),
+        YakinKategori("Karavan kampı", "karavan kampı")
+    )
+
+    private fun temiz(etiket: String, sorgu: String): YakinKategori? {
+        val e = etiket.trim().take(30)
+        val q = sorgu.trim().ifBlank { e }.take(40)
+        return if (e.isEmpty()) null else YakinKategori(e, q)
+    }
+
+    fun ekle(liste: List<YakinKategori>, etiket: String, sorgu: String): List<YakinKategori> {
+        val k = temiz(etiket, sorgu) ?: return liste
+        if (liste.size >= EN_COK) return liste
+        return liste + k
+    }
+
+    fun degistir(liste: List<YakinKategori>, sira: Int, etiket: String, sorgu: String): List<YakinKategori> {
+        if (sira !in liste.indices) return liste
+        val k = temiz(etiket, sorgu) ?: return liste
+        return liste.toMutableList().also { it[sira] = k }
+    }
+
+    fun sil(liste: List<YakinKategori>, sira: Int): List<YakinKategori> =
+        if (sira in liste.indices) liste.toMutableList().also { it.removeAt(sira) } else liste
+}
+
+object YakinKategoriDeposu {
+    private const val PREFS = "yakin_yer_secenekleri"
+
+    private fun prefs(c: android.content.Context) =
+        c.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+
+    /** Hiç kaydedilmediyse varsayılan liste; kullanıcı hepsini silerse boş liste kalır. */
+    fun oku(c: android.content.Context): List<YakinKategori> {
+        val p = prefs(c)
+        if (!p.contains("n")) return YakinKategoriListesi.varsayilan
+        return List(p.getInt("n", 0)) { i ->
+            YakinKategori(p.getString("e$i", "") ?: "", p.getString("q$i", "") ?: "")
+        }.filter { it.etiket.isNotBlank() }
+    }
+
+    fun yaz(c: android.content.Context, liste: List<YakinKategori>) {
+        val e = prefs(c).edit().clear().putInt("n", liste.size)
+        liste.forEachIndexed { i, k -> e.putString("e$i", k.etiket).putString("q$i", k.sorgu) }
+        e.apply()
+    }
+
+    fun varsayilanaDon(c: android.content.Context) {
+        prefs(c).edit().clear().apply()
+    }
+}
+
 /**
- * Bulunulan noktanın çevresindeki yerleri TomTom yer aramasıyla bulur.
+ * Seçilen seçeneği bulunulan noktanın çevresinde TomTom yer aramasıyla arar.
  * Önce 100 m denenir; hiç sonuç yoksa 300 m, sonra 500 m.
  */
 object YakinYerlerClient {
-    private val kategoriler = listOf(
-        "Park yeri" to "otopark",
-        "Lokanta" to "restoran",
-        "Cami" to "cami",
-        "Petrol istasyonu" to "benzin istasyonu",
-        "Fırın" to "fırın",
-        "Market" to "market",
-        "Karavan kampı" to "karavan kampı"
-    )
     private val yaricaplar = listOf(100, 300, 500)
     private val ana = Handler(Looper.getMainLooper())
 
     fun ara(
         enlem: Double,
         boylam: Double,
+        kategori: YakinKategori,
         basarili: (yerler: List<YakinYer>, kullanilanYaricap: Int) -> Unit,
         hata: (String) -> Unit
     ) {
@@ -59,32 +114,14 @@ object YakinYerlerClient {
         }
         thread {
             try {
-                var sonHata: String? = null
                 for (yaricap in yaricaplar) {
-                    val toplam = java.util.Collections.synchronizedList(mutableListOf<YakinYer>())
-                    val kapi = CountDownLatch(kategoriler.size)
-                    for ((etiket, sorgu) in kategoriler) {
-                        thread {
-                            try {
-                                toplam += istek(anahtar, enlem, boylam, yaricap, etiket, sorgu)
-                            } catch (e: Exception) {
-                                sonHata = e.message ?: "Arama hatası"
-                            } finally {
-                                kapi.countDown()
-                            }
-                        }
-                    }
-                    kapi.await(25, TimeUnit.SECONDS)
-                    val liste = YakinYerListesi.birlestir(toplam.toList())
+                    val liste = YakinYerListesi.birlestir(istek(anahtar, enlem, boylam, yaricap, kategori.etiket, kategori.sorgu))
                     if (liste.isNotEmpty()) {
                         ana.post { basarili(liste, yaricap) }
                         return@thread
                     }
                 }
-                val h = sonHata
-                ana.post {
-                    if (h != null) hata("Arama başarısız: $h") else basarili(emptyList(), yaricaplar.last())
-                }
+                ana.post { basarili(emptyList(), yaricaplar.last()) }
             } catch (e: Exception) {
                 ana.post { hata("Arama başarısız: ${e.message}") }
             }

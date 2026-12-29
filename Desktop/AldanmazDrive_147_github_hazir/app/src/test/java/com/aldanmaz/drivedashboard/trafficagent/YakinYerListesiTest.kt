@@ -16,4 +16,17 @@ class YakinYerListesiTest {
         val l = YakinYerListesi.birlestir(listOf(y("Migros", 30, k = "Market"), y("MIGROS", 30, k = "Park yeri")))
         assertEquals(1, l.size)
     }
+
+    @Test fun secenekEkleDegistirSil() {
+        var l = YakinKategoriListesi.varsayilan
+        assertEquals(7, l.size)
+        l = YakinKategoriListesi.ekle(l, " Eczane ", "")
+        assertEquals(YakinKategori("Eczane", "Eczane"), l.last())
+        l = YakinKategoriListesi.degistir(l, 7, "Nöbetçi eczane", "eczane")
+        assertEquals("eczane", l[7].sorgu)
+        l = YakinKategoriListesi.sil(l, 0)
+        assertEquals("Lokanta", l[0].etiket)
+        assertEquals(l, YakinKategoriListesi.ekle(l, "  ", "x"))
+        assertEquals(l, YakinKategoriListesi.sil(l, 99))
+    }
 }
