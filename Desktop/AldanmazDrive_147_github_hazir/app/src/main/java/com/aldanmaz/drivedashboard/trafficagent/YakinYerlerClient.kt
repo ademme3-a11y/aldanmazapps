@@ -32,7 +32,7 @@ data class YakinKategori(val etiket: String, val sorgu: String)
 
 /** Seçenek listesi işlemleri (saf mantık, birim test edilir). */
 object YakinKategoriListesi {
-    const val EN_COK = 40
+    const val EN_COK = 80
 
     val varsayilan: List<YakinKategori> = listOf(
         YakinKategori("Park yeri", "otopark"),
@@ -41,7 +41,40 @@ object YakinKategoriListesi {
         YakinKategori("Petrol istasyonu", "benzin istasyonu"),
         YakinKategori("Fırın", "fırın"),
         YakinKategori("Market", "market"),
-        YakinKategori("Karavan kampı", "karavan kampı")
+        YakinKategori("Karavan kampı", "karavan kampı"),
+        YakinKategori("Oto yıkama", "oto yıkama"),
+        YakinKategori("Lastikçi", "lastikçi"),
+        YakinKategori("Oto servis / tamirci", "oto servis"),
+        YakinKategori("Oto elektrik, akü", "oto elektrik"),
+        YakinKategori("Oto yedek parça", "oto yedek parça"),
+        YakinKategori("Araç muayene", "araç muayene"),
+        YakinKategori("Otoyol dinlenme tesisi", "dinlenme tesisi"),
+        YakinKategori("Kafe, kahve", "kafe"),
+        YakinKategori("Pastane, tatlıcı", "pastane"),
+        YakinKategori("Kebapçı, pideci", "kebap"),
+        YakinKategori("Eczane", "eczane"),
+        YakinKategori("ATM / banka", "atm"),
+        YakinKategori("Kasap, manav", "kasap"),
+        YakinKategori("Tekel / bakkal", "bakkal"),
+        YakinKategori("Çamaşırhane", "çamaşırhane"),
+        YakinKategori("Hırdavat, nalbur", "hırdavat"),
+        YakinKategori("Gaz tüpü bayii", "tüp gaz"),
+        YakinKategori("Kırtasiye", "kırtasiye"),
+        YakinKategori("Hastane", "hastane"),
+        YakinKategori("Acil servis", "acil servis"),
+        YakinKategori("Sağlık ocağı", "sağlık ocağı"),
+        YakinKategori("Polis, jandarma", "karakol"),
+        YakinKategori("Kamp alanı", "kamp alanı"),
+        YakinKategori("Otel, pansiyon", "otel"),
+        YakinKategori("Plaj", "plaj"),
+        YakinKategori("Piknik alanı", "piknik alanı"),
+        YakinKategori("Park (yeşil alan)", "park"),
+        YakinKategori("WC / tuvalet", "tuvalet"),
+        YakinKategori("Duş", "duş"),
+        YakinKategori("Karavan atık su boşaltma", "karavan atık su"),
+        YakinKategori("Temiz su alma noktası", "çeşme"),
+        YakinKategori("Elektrik bağlantılı park", "karavan park elektrik"),
+        YakinKategori("Karavan servisi / satış", "karavan servisi")
     )
 
     private fun temiz(etiket: String, sorgu: String): YakinKategori? {

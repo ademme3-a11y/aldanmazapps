@@ -19,11 +19,12 @@ class YakinYerListesiTest {
 
     @Test fun secenekEkleDegistirSil() {
         var l = YakinKategoriListesi.varsayilan
-        assertEquals(7, l.size)
+        val n = l.size
+        assertEquals(40, n)
         l = YakinKategoriListesi.ekle(l, " Eczane ", "")
         assertEquals(YakinKategori("Eczane", "Eczane"), l.last())
-        l = YakinKategoriListesi.degistir(l, 7, "Nöbetçi eczane", "eczane")
-        assertEquals("eczane", l[7].sorgu)
+        l = YakinKategoriListesi.degistir(l, n, "Nöbetçi eczane", "eczane")
+        assertEquals("eczane", l[n].sorgu)
         l = YakinKategoriListesi.sil(l, 0)
         assertEquals("Lokanta", l[0].etiket)
         assertEquals(l, YakinKategoriListesi.ekle(l, "  ", "x"))
