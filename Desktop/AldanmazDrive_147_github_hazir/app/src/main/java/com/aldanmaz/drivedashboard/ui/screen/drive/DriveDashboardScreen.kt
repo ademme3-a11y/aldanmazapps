@@ -1068,6 +1068,8 @@ private fun DashboardHeader(
     // (toggleMusic) Gemini'nin başlattığı müziği durdurmak yerine yeniden açmasına yol açıyordu.
     var musicPlaying by remember { mutableStateOf(false) }
     var showMusicChooser by remember { mutableStateOf(false) }
+    var showNearby by remember { mutableStateOf(false) }
+    if (showNearby) YakinYerlerDialog(onDismiss = { showNearby = false })
 
     val audioManager = remember {
         context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
@@ -1254,7 +1256,7 @@ private fun DashboardHeader(
                         when (id) {
                             "COMPASS" -> TopCompassButton(direction, compassHeadingDegrees, isCompassPanelVisible, if (isEditing) ({ hideItem(id) }) else onCompassClick, Modifier.fillMaxSize())
                             "HOME" -> HomeHeaderButton(if (isEditing) ({ hideItem(id) }) else onHomeClick, Modifier.fillMaxSize())
-                            "WORK" -> WorkHeaderButton(if (isEditing) ({ hideItem(id) }) else onWorkClick, Modifier.fillMaxSize())
+                            "WORK" -> NearbyHeaderButton(if (isEditing) ({ hideItem(id) }) else ({ showNearby = true }), Modifier.fillMaxSize())
                             "WIFI" -> WifiHeaderButton(isWifiConnected, wifiShortName, if (isEditing) ({ hideItem(id) }) else onWifiClick, Modifier.fillMaxSize())
                             "BLUETOOTH" -> BluetoothHeaderButton(isBluetoothConnected || isObdConnected, bluetoothShortName, if (isEditing) ({ hideItem(id) }) else onBluetoothClick, Modifier.fillMaxSize())
                             "MUSIC" -> MediaHeaderButton(
@@ -1326,7 +1328,7 @@ private fun DashboardHeader(
 }
 
 private fun headerShortName(id: String): String = when (id) {
-    "COMPASS" -> "PUSULA"; "HOME" -> "EV"; "WORK" -> "İŞ"; "WIFI" -> "WIFI"; "BLUETOOTH" -> "BT"
+    "COMPASS" -> "PUSULA"; "HOME" -> "EV"; "WORK" -> "ÇEVRE"; "WIFI" -> "WIFI"; "BLUETOOTH" -> "BT"
     ; "OBD" -> "OBD"; "ROUTE" -> "ROTA"
     "LIVE" -> "CANLI"; "MOON" -> "AY"; "AGENT" -> "AJAN"; "MAP" -> "HARİTA"; "SETTINGS" -> "AYAR"; else -> id
 }
@@ -2412,6 +2414,31 @@ private fun HomeHeaderButton(
             modifier = Modifier,
             scale = 1.10f
         )
+    }
+}
+
+@Composable
+private fun NearbyHeaderButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HeaderStandardCard(modifier = modifier, onClick = onClick) {
+        Canvas(Modifier.size(48.dp)) {
+            val stroke = 3.6.dp.toPx()
+            drawCircle(
+                color = CyanAccent,
+                radius = size.minDimension * .30f,
+                center = Offset(size.width * .42f, size.height * .42f),
+                style = Stroke(width = stroke)
+            )
+            drawLine(
+                CyanAccent,
+                Offset(size.width * .64f, size.height * .64f),
+                Offset(size.width * .90f, size.height * .90f),
+                stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
     }
 }
 

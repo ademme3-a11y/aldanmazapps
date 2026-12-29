@@ -25,7 +25,7 @@ private val defaultHeaderOrder = listOf(
 )
 
 private fun headerName(id: String) = when (id) {
-    "COMPASS" -> "Pusula"; "HOME" -> "Eve Git"; "WORK" -> "İşe Git"; "WIFI" -> "Wi-Fi"; "BLUETOOTH" -> "Bluetooth"
+    "COMPASS" -> "Pusula"; "HOME" -> "Eve Git"; "WORK" -> "Çevrede Ara"; "WIFI" -> "Wi-Fi"; "BLUETOOTH" -> "Bluetooth"
     "MUSIC" -> "Araç Müzik Çalar"; "RADIO" -> "Radyo"; "OBD" -> "OBD"; "ROUTE" -> "Rota Eğimi"
     "LIVE" -> "Canlı Eğim"; "MOON" -> "Ay Evresi"; "AGENT" -> "Trafik Ajanı"; "MAP" -> "Harita"; "SETTINGS" -> "Program Ayarları"; else -> id
 }
