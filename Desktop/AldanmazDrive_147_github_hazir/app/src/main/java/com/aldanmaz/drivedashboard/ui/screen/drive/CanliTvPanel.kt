@@ -47,6 +47,7 @@ import com.aldanmaz.drivedashboard.tv.TvKanalListesi
  */
 @Composable
 internal fun CanliTvPanel(
+    baslangicKanal: TvKanal?,
     hareketteAcik: Boolean,
     onHareketteAcikChange: (Boolean) -> Unit,
     onClose: () -> Unit
@@ -54,7 +55,13 @@ internal fun CanliTvPanel(
     val context = LocalContext.current
     val havuz = remember { TvDeposu.kanallar(context) }
     var gizli by remember { mutableStateOf(TvDeposu.gizliAdresler(context)) }
-    var oynayan by remember { mutableStateOf<TvKanal?>(null) }
+    var oynayan by remember { mutableStateOf(baslangicKanal) }
+    androidx.compose.runtime.LaunchedEffect(baslangicKanal) {
+        if (baslangicKanal != null) {
+            oynayan = baslangicKanal
+            com.aldanmaz.drivedashboard.tv.TvIstegi.temizle()
+        }
+    }
     var duzenleModu by remember { mutableStateOf(false) }
     var tamEkran by remember { mutableStateOf(false) }
 
@@ -134,29 +141,45 @@ private fun TvWebView(url: String, doldur: Boolean = false, onFourTaps: () -> Un
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
-            WebView(context).apply {
+            val kap = android.widget.FrameLayout(context).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+            val sayfa = WebView(context).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
+                // Mobil görünüm: oynatıcı ekran genişliğini doldurur (masaüstü düzeninde küçük kalıyordu).
+                settings.userAgentString =
+                    "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 " +
+                            "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                settings.useWideViewPort = false
+                settings.loadWithOverviewMode = false
                 settings.builtInZoomControls = false
                 settings.displayZoomControls = false
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, finishedUrl: String?) {
                         super.onPageFinished(view, finishedUrl)
                         if (doldur) {
-                            // Tam ekranda yayın (video) tüm cihaz ekranını kaplasın; oynatıcı geç yüklenebildiği için tekrarlanır.
+                            // Tam ekranda yayın tüm cihaz ekranını kaplasın: video, yoksa en büyük iframe.
                             view.evaluateJavascript(
                                 """
                                 (function(){
                                   if (window.__aldFill) return; window.__aldFill = true;
+                                  var css = 'position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:2147483646!important;background:#000!important;border:0!important;';
                                   setInterval(function(){
                                     var v = document.querySelector('video');
-                                    if (!v) return;
-                                    v.style.cssText = 'position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:2147483646!important;background:#000!important;object-fit:contain!important';
+                                    var t = v;
+                                    if (!t) {
+                                      var best = null, area = 0;
+                                      document.querySelectorAll('iframe').forEach(function(f){
+                                        var a = f.offsetWidth * f.offsetHeight;
+                                        if (a > area) { area = a; best = f; }
+                                      });
+                                      t = best;
+                                    }
+                                    if (!t) return;
+                                    t.style.cssText = css + (v ? 'object-fit:contain!important;' : '');
                                     document.documentElement.style.overflow = 'hidden';
+                                    document.body.style.overflow = 'hidden';
                                   }, 1000);
                                 })();
                                 """.trimIndent(),
@@ -165,7 +188,29 @@ private fun TvWebView(url: String, doldur: Boolean = false, onFourTaps: () -> Un
                         }
                     }
                 }
-                webChromeClient = WebChromeClient()
+                // Sayfadaki oynatıcının kendi tam ekran düğmesi de çalışsın.
+                webChromeClient = object : WebChromeClient() {
+                    private var ozel: android.view.View? = null
+                    private var geri: CustomViewCallback? = null
+                    override fun onShowCustomView(view: android.view.View, callback: CustomViewCallback) {
+                        ozel?.let { kap.removeView(it) }
+                        ozel = view
+                        geri = callback
+                        view.setOnTouchListener { _, e ->
+                            if (e.action == MotionEvent.ACTION_UP && sayac.dokun(SystemClock.elapsedRealtime())) post { onClose() }
+                            false
+                        }
+                        kap.addView(view, android.widget.FrameLayout.LayoutParams(-1, -1))
+                        visibility = android.view.View.GONE
+                    }
+                    override fun onHideCustomView() {
+                        ozel?.let { kap.removeView(it) }
+                        ozel = null
+                        visibility = android.view.View.VISIBLE
+                        geri?.onCustomViewHidden()
+                        geri = null
+                    }
+                }
                 // Dokunuşu tüketmeden say: sayfa normal çalışır, 4. vuruşta TV kapanır.
                 setOnTouchListener { _, e ->
                     if (e.action == MotionEvent.ACTION_UP && sayac.dokun(SystemClock.elapsedRealtime())) {
@@ -174,8 +219,10 @@ private fun TvWebView(url: String, doldur: Boolean = false, onFourTaps: () -> Un
                     false
                 }
                 loadUrl(url)
-                webView = this
             }
+            kap.addView(sayfa, android.widget.FrameLayout.LayoutParams(-1, -1))
+            webView = sayfa
+            kap
         }
     )
     DisposableEffect(Unit) {

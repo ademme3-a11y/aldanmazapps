@@ -2003,7 +2003,16 @@ class MainActivity : ComponentActivity() {
 
 
                     composable(ROUTE_TV_KANALLARI) {
-                        com.aldanmaz.drivedashboard.ui.screen.settings.TvKanalAyarlariScreen(onBack = { safeBack() })
+                        com.aldanmaz.drivedashboard.ui.screen.settings.TvKanalAyarlariScreen(
+                            onBack = { safeBack() },
+                            onPlay = { kanal ->
+                                com.aldanmaz.drivedashboard.tv.TvIstegi.iste(kanal)
+                                navController.navigate(ROUTE_DRIVE) {
+                                    launchSingleTop = true
+                                    popUpTo(ROUTE_DRIVE) { inclusive = false }
+                                }
+                            }
+                        )
                     }
 
                     composable(ROUTE_ROTA_SECICI) {

@@ -174,6 +174,7 @@ internal fun EnhancedMultimediaCard(
         )
     }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val tvIstegi by com.aldanmaz.drivedashboard.tv.TvIstegi.kanal.collectAsStateWithLifecycle()
     var tvHareketteAcik by remember { mutableStateOf(com.aldanmaz.drivedashboard.tv.TvDeposu.hareketteAcik(context)) }
     var fullScreenId by remember { mutableStateOf<String?>(null) }
     var showMusicChooser by remember { mutableStateOf(false) }
@@ -196,6 +197,18 @@ internal fun EnhancedMultimediaCard(
     val fullScreenItem = items.firstOrNull { it.id == fullScreenId }
     val videoLocked = speedKmh >= 5
     fun kilitli(item: DashboardMediaItem) = item.video && videoLocked && !(item.id == "tv" && tvHareketteAcik)
+
+    // Ayarlardan "TV'de oynat" isteği: kilit yoksa TV paneli açılır ve kanal oynar.
+    LaunchedEffect(tvIstegi) {
+        if (tvIstegi != null) {
+            if (videoLocked && !tvHareketteAcik) {
+                showVideoLock(context)
+                com.aldanmaz.drivedashboard.tv.TvIstegi.temizle()
+            } else {
+                selectedId = "tv"
+            }
+        }
+    }
 
     LaunchedEffect(videoLocked, tvHareketteAcik) {
         if (videoLocked) {
@@ -332,6 +345,7 @@ internal fun EnhancedMultimediaCard(
             }
         } else if (selected.id == "tv") {
             CanliTvPanel(
+                baslangicKanal = tvIstegi,
                 hareketteAcik = tvHareketteAcik,
                 onHareketteAcikChange = { tvHareketteAcik = it },
                 onClose = { selectedId = null }

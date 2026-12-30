@@ -103,3 +103,10 @@ object TvDeposu {
         prefs(c).edit().putBoolean("hareket_acik", deger).apply()
     }
 }
+
+/** Ayarlardan "TV'de oynat" isteği: ana ekrandaki Canlı TV bu kanalı açar. */
+object TvIstegi {
+    val kanal = kotlinx.coroutines.flow.MutableStateFlow<TvKanal?>(null)
+    fun iste(k: TvKanal) { kanal.value = k }
+    fun temizle() { kanal.value = null }
+}

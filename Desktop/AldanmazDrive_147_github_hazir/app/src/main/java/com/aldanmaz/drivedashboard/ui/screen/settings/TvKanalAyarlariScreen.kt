@@ -32,7 +32,7 @@ import com.aldanmaz.drivedashboard.tv.TvKanalListesi
 
 /** Canlı TV kanal havuzu: ad + canlı yayın adresi girilir. TV içindeki DÜZENLE'den hangilerinin listede görüneceği seçilir. */
 @Composable
-fun TvKanalAyarlariScreen(onBack: () -> Unit) {
+fun TvKanalAyarlariScreen(onBack: () -> Unit, onPlay: (com.aldanmaz.drivedashboard.tv.TvKanal) -> Unit = {}) {
     val context = LocalContext.current
     var kanallar by remember { mutableStateOf(TvDeposu.kanallar(context)) }
     var duzenlenen by remember { mutableStateOf<Int?>(null) } // -1 = yeni
@@ -60,6 +60,7 @@ fun TvKanalAyarlariScreen(onBack: () -> Unit) {
                         Text(k.ad, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(k.url, color = Color(0xFF9AA5AE), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    TextButton(onClick = { onPlay(k) }) { Text("▶ TV'DE AÇ", fontSize = 12.sp, color = Color(0xFF31E39A)) }
                     TextButton(onClick = { duzenlenen = i }) { Text("DEĞİŞTİR", fontSize = 12.sp) }
                     TextButton(onClick = { silinecek = i }) { Text("SİL", fontSize = 12.sp, color = Color(0xFFFF6B6B)) }
                 }
