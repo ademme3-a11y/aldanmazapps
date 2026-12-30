@@ -170,10 +170,11 @@ internal fun EnhancedMultimediaCard(
             DashboardMediaItem("radio", "Radyo", "▤", Color(0xFFFFA43A)),
             DashboardMediaItem("chrome", "Chrome", "◎", Color(0xFF4D9DFF), listOf("com.android.chrome")),
             DashboardMediaItem("gemini", "Gemini Live", "✦", Color(0xFF8F8CFF), listOf("com.google.android.apps.bard")),
-            DashboardMediaItem("livetv", "3D Sürüş", "🚘", Color(0xFF31E39A))
+            DashboardMediaItem("tv", "Canlı TV", "📺", Color(0xFF31E39A), video = true)
         )
     }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var tvHareketteAcik by remember { mutableStateOf(com.aldanmaz.drivedashboard.tv.TvDeposu.hareketteAcik(context)) }
     var fullScreenId by remember { mutableStateOf<String?>(null) }
     var showMusicChooser by remember { mutableStateOf(false) }
     // 136: Müzik ikonunu ekolayzere çeviren gerçek çalma durumu. MediaAppController.isMusicPlaying()
@@ -194,10 +195,11 @@ internal fun EnhancedMultimediaCard(
     val selected = items.firstOrNull { it.id == selectedId }
     val fullScreenItem = items.firstOrNull { it.id == fullScreenId }
     val videoLocked = speedKmh >= 5
+    fun kilitli(item: DashboardMediaItem) = item.video && videoLocked && !(item.id == "tv" && tvHareketteAcik)
 
-    LaunchedEffect(videoLocked) {
+    LaunchedEffect(videoLocked, tvHareketteAcik) {
         if (videoLocked) {
-            if (selected?.video == true) selectedId = null
+            if (selected != null && kilitli(selected)) selectedId = null
             if (fullScreenItem?.video == true) fullScreenId = null
         }
     }
@@ -243,7 +245,7 @@ internal fun EnhancedMultimediaCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         rowItems.forEach { item ->
-                            val locked = item.video && videoLocked
+                            val locked = kilitli(item)
                             val displayedItem = if (item.id == "gemini") {
                                 when {
                                     geminiLiveState.status == GeminiLiveStatus.LISTENING ->
@@ -286,8 +288,6 @@ internal fun EnhancedMultimediaCard(
                                         if (!geminiLiveState.occupiesMicrophone && geminiLiveState.status != GeminiLiveStatus.LISTENING) {
                                             toggleGeminiLive()
                                         }
-                                    } else if (item.id == "livetv") {
-                                        onLiveFollowClick()
                                     } else {
                                         selectedId = item.id
                                     }
@@ -321,7 +321,7 @@ internal fun EnhancedMultimediaCard(
                                             toggleGeminiLive()
                                         }
                                     }
-                                    else if (item.id == "livetv") onLiveFollowClick()
+                                    else if (item.id == "tv") selectedId = item.id
                                     else fullScreenId = item.id
                                 }
                             )
@@ -330,6 +330,12 @@ internal fun EnhancedMultimediaCard(
                     }
                 }
             }
+        } else if (selected.id == "tv") {
+            CanliTvPanel(
+                hareketteAcik = tvHareketteAcik,
+                onHareketteAcikChange = { tvHareketteAcik = it },
+                onClose = { selectedId = null }
+            )
         } else if (selected.id == "gemini") {
             GeminiLivePanel(
                 state = geminiLiveState,
@@ -426,13 +432,12 @@ private fun MediaShortcutTile(
                     modifier = Modifier.size(54.dp),
                     compact = true,
                 )
-            } else if (item.id == "livetv") {
-                // Kirmizi 3B navigasyon oku + yol mavisi 3B "3D" yazisi (oran 248:320)
+            } else if (item.id == "tv") {
                 Image(
-                    painter = painterResource(R.drawable.icon_nav3d),
-                    contentDescription = "3D Navigasyon",
+                    painter = painterResource(R.drawable.icon_tv),
+                    contentDescription = "Canlı TV",
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.size(width = 42.dp, height = 54.dp)
+                    modifier = Modifier.size(54.dp)
                 )
             } else if (item.id == "radio") {
                 // 141: Ekolayzer kaldırıldı. Radyo aktifken ikon hafifçe sola-sağa
@@ -976,7 +981,7 @@ private fun mediaUrl(context: Context, id: String): String? {
 }
 
 private fun showVideoLock(context: Context) {
-    Toast.makeText(context, "YouTube araç hareket halindeyken kilitlidir.", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "Video araç hareket halindeyken kilitlidir. Canlı TV için listedeki \"hareket halinde açık\" anahtarını kullanabilirsin.", Toast.LENGTH_LONG).show()
 }
 
 private fun openInstalledApp(context: Context, packageNames: List<String>): Boolean {

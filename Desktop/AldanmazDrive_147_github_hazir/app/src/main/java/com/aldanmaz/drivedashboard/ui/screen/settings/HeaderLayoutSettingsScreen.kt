@@ -20,12 +20,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val defaultHeaderOrder = listOf(
-    "COMPASS", "HOME", "WORK", "MAP", "AGENT", "WIFI",
+    "COMPASS", "WORK", "MAP", "DRIVE3D", "AGENT", "WIFI",
     "BLUETOOTH", "ROUTE", "LIVE", "MOON", "OBD", "SETTINGS"
 )
 
 private fun headerName(id: String) = when (id) {
-    "COMPASS" -> "Pusula"; "HOME" -> "Eve Git"; "WORK" -> "Çevrede Ara"; "WIFI" -> "Wi-Fi"; "BLUETOOTH" -> "Bluetooth"
+    "COMPASS" -> "Pusula"; "DRIVE3D" -> "3D Sürüş"; "WORK" -> "Çevrede Ara"; "WIFI" -> "Wi-Fi"; "BLUETOOTH" -> "Bluetooth"
     "MUSIC" -> "Araç Müzik Çalar"; "RADIO" -> "Radyo"; "OBD" -> "OBD"; "ROUTE" -> "Rota Eğimi"
     "LIVE" -> "Canlı Eğim"; "MOON" -> "Ay Evresi"; "AGENT" -> "Trafik Ajanı"; "MAP" -> "Harita"; "SETTINGS" -> "Program Ayarları"; else -> id
 }
@@ -40,8 +40,12 @@ fun HeaderLayoutSettingsScreen(onBack: () -> Unit) {
             ?.filter { it in defaultHeaderOrder }
             ?.let { saved ->
                 val completed = saved + defaultHeaderOrder.filterNot(saved::contains)
-                if ("MOON" in saved) completed else completed.filterNot { it == "MOON" }.toMutableList().apply {
+                val withMoon = if ("MOON" in saved) completed else completed.filterNot { it == "MOON" }.toMutableList().apply {
                     add((indexOf("LIVE") + 1).coerceAtLeast(0), "MOON")
+                }
+                // 3D Sürüş yeni: kayıtlı düzende navigasyon (harita) simgesinin yanına yerleşir.
+                if ("DRIVE3D" in saved) withMoon else withMoon.filterNot { it == "DRIVE3D" }.toMutableList().apply {
+                    add((indexOf("MAP") + 1).coerceAtLeast(0), "DRIVE3D")
                 }
             }
             ?: defaultHeaderOrder

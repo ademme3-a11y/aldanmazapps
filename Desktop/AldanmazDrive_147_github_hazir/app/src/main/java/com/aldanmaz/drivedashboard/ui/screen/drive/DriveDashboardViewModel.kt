@@ -68,6 +68,7 @@ class DriveDashboardViewModel(
 
     companion object {
         private const val PARK_ENTRY_DELAY_MS = 10_000L
+        private const val PARK_AGENT_STOP_SECONDS = 300L // park 5 dk dolunca Trafik Ajanı durur
         private const val PARK_EXIT_MIN_SPEED_KMH = 5
         private const val PARK_EXIT_REQUIRED_SAMPLES = 3
 
@@ -122,6 +123,8 @@ class DriveDashboardViewModel(
     }
 
     private val appContext = application.applicationContext
+    private var dashboardAgentPausedByPark = false
+    private var routeAgentPausedByPark = false
     private val locationTracker = LocationTracker(application)
     private val vehiclePreferencesRepository =
         VehiclePreferencesRepository(application)
@@ -2217,7 +2220,54 @@ class DriveDashboardViewModel(
                     parkDurationSeconds = elapsedSeconds
                 )
 
+                if (elapsedSeconds >= PARK_AGENT_STOP_SECONDS) pauseTrafficAgentsForPark()
+
                 delay(1_000L)
+            }
+        }
+    }
+
+    /** Park 5 dakikayı doldurunca Trafik Ajanı'nı durdurur; araç hareket edince [resumeTrafficAgentsAfterPark] geri açar. */
+    private fun pauseTrafficAgentsForPark() {
+        if (!dashboardAgentPausedByPark && _uiState.value.isTrafficAgentActive) {
+            dashboardAgentPausedByPark = true
+            toggleTrafficAgent() // kapatır
+        }
+        if (!routeAgentPausedByPark &&
+            com.aldanmaz.drivedashboard.trafficagent.TrafikDurumDeposu.servisAktifMi(appContext)
+        ) {
+            routeAgentPausedByPark = true
+            com.aldanmaz.drivedashboard.trafficagent.TrafikDurumDeposu.servisAktifliginiKaydet(appContext, false)
+            val stop = Intent(appContext, com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi::class.java).apply {
+                action = com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi.EYLEM_DURDUR
+            }
+            runCatching { appContext.startService(stop) }
+            runCatching { appContext.stopService(Intent(appContext, com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi::class.java)) }
+        }
+    }
+
+    private fun resumeTrafficAgentsAfterPark() {
+        if (dashboardAgentPausedByPark) {
+            dashboardAgentPausedByPark = false
+            if (!_uiState.value.isTrafficAgentActive) toggleTrafficAgent() // açar
+        }
+        if (routeAgentPausedByPark) {
+            routeAgentPausedByPark = false
+            val hasTarget = com.aldanmaz.drivedashboard.trafficagent.HedefDeposu.kayitliHedefiAl(appContext) != null
+            fun granted(p: String) = ContextCompat.checkSelfPermission(appContext, p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val locationOk = granted(android.Manifest.permission.ACCESS_FINE_LOCATION) ||
+                granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            val notificationOk = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
+                granted(android.Manifest.permission.POST_NOTIFICATIONS)
+            if (hasTarget && locationOk && notificationOk) {
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        appContext,
+                        Intent(appContext, com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi::class.java).apply {
+                            action = com.aldanmaz.drivedashboard.trafficagent.TrafikTakipServisi.EYLEM_BASLAT
+                        }
+                    )
+                }
             }
         }
     }
@@ -2247,6 +2297,7 @@ class DriveDashboardViewModel(
         parkStartedElapsedRealtime = null
         engineWarmupPrefs.edit().remove("last_parked_at_epoch_ms").apply()
         movementConfirmationSamples = 0
+        resumeTrafficAgentsAfterPark()
 
         _uiState.value = _uiState.value.copy(
             isParkMode = false,

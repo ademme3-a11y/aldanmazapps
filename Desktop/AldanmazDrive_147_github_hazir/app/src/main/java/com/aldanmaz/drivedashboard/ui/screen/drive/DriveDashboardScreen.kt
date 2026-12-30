@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -505,7 +506,7 @@ fun DriveDashboardScreen(
                             trafficSeverity = trafficSeverity,
                             onTrafficAgentClick = onTrafficAgentClick,
                             onNavigationClick = onNavigationClick,
-                            onHomeClick = onHomeClick,
+                            on3DDriveClick = { show3DDriveScreen = true },
                             onWorkClick = onWorkClick,
                             onClockClick = onClockClick,
                             onSettingsClick = onSettingsClick,
@@ -996,7 +997,7 @@ private fun ConnectionStatusItem(
 }
 
 private val DefaultHeaderOrder = listOf(
-    "COMPASS", "HOME", "WORK", "MAP", "AGENT", "WIFI",
+    "COMPASS", "WORK", "MAP", "DRIVE3D", "AGENT", "WIFI",
     "BLUETOOTH", "ROUTE", "LIVE", "MOON", "OBD", "SETTINGS"
 )
 
@@ -1034,7 +1035,7 @@ private fun DashboardHeader(
     trafficSeverity: Int,
     onTrafficAgentClick: () -> Unit,
     onNavigationClick: () -> Unit,
-    onHomeClick: () -> Unit,
+    on3DDriveClick: () -> Unit,
     onWorkClick: () -> Unit,
     onClockClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -1050,8 +1051,12 @@ private fun DashboardHeader(
             ?.filter { it in DefaultHeaderOrder }
             ?.let { saved ->
                 val completed = saved + DefaultHeaderOrder.filterNot(saved::contains)
-                if ("MOON" in saved) completed else completed.filterNot { it == "MOON" }.toMutableList().apply {
+                val withMoon = if ("MOON" in saved) completed else completed.filterNot { it == "MOON" }.toMutableList().apply {
                     add((indexOf("LIVE") + 1).coerceAtLeast(0), "MOON")
+                }
+                // 3D Sürüş yeni: kayıtlı düzende navigasyon (harita) simgesinin yanına yerleşir.
+                if ("DRIVE3D" in saved) withMoon else withMoon.filterNot { it == "DRIVE3D" }.toMutableList().apply {
+                    add((indexOf("MAP") + 1).coerceAtLeast(0), "DRIVE3D")
                 }
             }
             ?: DefaultHeaderOrder
@@ -1255,7 +1260,7 @@ private fun DashboardHeader(
                     ) {
                         when (id) {
                             "COMPASS" -> TopCompassButton(direction, compassHeadingDegrees, isCompassPanelVisible, if (isEditing) ({ hideItem(id) }) else onCompassClick, Modifier.fillMaxSize())
-                            "HOME" -> HomeHeaderButton(if (isEditing) ({ hideItem(id) }) else onHomeClick, Modifier.fillMaxSize())
+                            "DRIVE3D" -> Drive3DHeaderButton(if (isEditing) ({ hideItem(id) }) else on3DDriveClick, Modifier.fillMaxSize())
                             "WORK" -> NearbyHeaderButton(if (isEditing) ({ hideItem(id) }) else ({ showNearby = true }), Modifier.fillMaxSize())
                             "WIFI" -> WifiHeaderButton(isWifiConnected, wifiShortName, if (isEditing) ({ hideItem(id) }) else onWifiClick, Modifier.fillMaxSize())
                             "BLUETOOTH" -> BluetoothHeaderButton(isBluetoothConnected || isObdConnected, bluetoothShortName, if (isEditing) ({ hideItem(id) }) else onBluetoothClick, Modifier.fillMaxSize())
@@ -1328,7 +1333,7 @@ private fun DashboardHeader(
 }
 
 private fun headerShortName(id: String): String = when (id) {
-    "COMPASS" -> "PUSULA"; "HOME" -> "EV"; "WORK" -> "ÇEVRE"; "WIFI" -> "WIFI"; "BLUETOOTH" -> "BT"
+    "COMPASS" -> "PUSULA"; "DRIVE3D" -> "3D"; "WORK" -> "ÇEVRE"; "WIFI" -> "WIFI"; "BLUETOOTH" -> "BT"
     ; "OBD" -> "OBD"; "ROUTE" -> "ROTA"
     "LIVE" -> "CANLI"; "MOON" -> "AY"; "AGENT" -> "AJAN"; "MAP" -> "HARİTA"; "SETTINGS" -> "AYAR"; else -> id
 }
@@ -2418,17 +2423,45 @@ private fun HomeHeaderButton(
 }
 
 @Composable
-private fun NearbyHeaderButton(
+private fun Drive3DHeaderButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     HeaderStandardCard(modifier = modifier, onClick = onClick) {
-        // "Bul" yazılı jöle büyüteç görseli, düğme çerçevesini boşluksuz dolduracak şekilde.
+        Image(
+            painter = painterResource(R.drawable.icon_nav3d),
+            contentDescription = "3D Sürüş",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(width = 42.dp, height = 54.dp)
+        )
+    }
+}
+
+@Composable
+private fun NearbyHeaderButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Jöle kare düğme çerçevesini boşluksuz doldurur; büyüteç sapı kare dışına (sol alta) taşar ve
+    // çerçevenin üstünde görünür. Oranlar görseldeki karenin konumundan alınmıştır.
+    val tileLeft = 0.0695f
+    val tileTop = 0.0131f
+    val tileW = 0.9225f
+    val tileH = 0.9057f
+    Box(modifier) {
+        HeaderStandardCard(modifier = Modifier.fillMaxSize(), onClick = onClick) {}
         Image(
             painter = painterResource(R.drawable.icon_search_magnifier),
             contentDescription = "Çevrede ara",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.layout { measurable, constraints ->
+                val imgW = (constraints.maxWidth / tileW).toInt()
+                val imgH = (constraints.maxHeight / tileH).toInt()
+                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(imgW, imgH))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.place((-tileLeft * imgW).toInt(), (-tileTop * imgH).toInt())
+                }
+            }
         )
     }
 }
