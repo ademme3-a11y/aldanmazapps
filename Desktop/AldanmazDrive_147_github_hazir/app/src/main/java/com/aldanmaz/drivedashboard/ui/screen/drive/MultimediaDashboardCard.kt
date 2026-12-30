@@ -437,7 +437,8 @@ private fun MediaShortcutTile(
                     painter = painterResource(R.drawable.icon_tv),
                     contentDescription = "Canlı TV",
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.size(54.dp)
+                    // Simgenin içinde "CANLI TV" yazısı var; kutuyu dolduruyor, altına ayrıca yazı konmaz.
+                    modifier = Modifier.fillMaxSize()
                 )
             } else if (item.id == "radio") {
                 // 141: Ekolayzer kaldırıldı. Radyo aktifken ikon hafifçe sola-sağa
@@ -448,7 +449,7 @@ private fun MediaShortcutTile(
                 // ikonların görünür alanını yaklaşık %23 büyüt.
                 MediaItemIcon(item, Modifier.size(54.dp), isPlaying = isMusicPlaying)
             }
-            Text(item.label, color = if (locked) Color.Gray else if (DashboardPaletteRuntime.isDayTheme) DashboardPaletteRuntime.dayInk else DashboardPaletteRuntime.primaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (item.id != "tv" || locked) Text(item.label, color = if (locked) Color.Gray else if (DashboardPaletteRuntime.isDayTheme) DashboardPaletteRuntime.dayInk else DashboardPaletteRuntime.primaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
