@@ -437,7 +437,7 @@ private fun MediaShortcutTile(
                 Image(
                     painter = painterResource(R.drawable.icon_tv),
                     contentDescription = "Canlı TV",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                     // Simgenin içinde "CANLI TV" yazısı var; kutuyu dolduruyor, altına ayrıca yazı konmaz.
                     modifier = Modifier.fillMaxSize()
                 )
