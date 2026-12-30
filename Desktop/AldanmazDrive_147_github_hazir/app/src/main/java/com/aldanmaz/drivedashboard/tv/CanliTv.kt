@@ -11,11 +11,12 @@ object TvKanalListesi {
     // Adresler resmî yayıncı sayfalarıdır; değişirse uygulamadan düzenlenebilir.
     val varsayilan: List<TvKanal> = listOf(
         TvKanal("TRT 1", "https://www.tabii.com/tr/watch/live/trt1?trackId=150002"),
-        TvKanal("TRT Haber", "https://www.trthaber.com/canli-yayin-trt-haber.html"),
+        TvKanal("TRT Haber", "https://www.trthaber.com/canli-yayin-izle.html"),
         TvKanal("TRT World", "https://www.trtworld.com/live"),
         TvKanal("NTV", "https://www.ntv.com.tr/canli-yayin/ntv"),
         TvKanal("Habertürk", "https://www.haberturk.com/canliyayin"),
-        TvKanal("Halk TV", "https://halktv.com.tr/canli-yayin")
+        TvKanal("Halk TV", "https://halktv.com.tr/canli-yayin"),
+        TvKanal("CNN Türk", "https://www.cnnturk.com/canli-yayin")
     )
 
     fun gecerliUrl(url: String): Boolean {
