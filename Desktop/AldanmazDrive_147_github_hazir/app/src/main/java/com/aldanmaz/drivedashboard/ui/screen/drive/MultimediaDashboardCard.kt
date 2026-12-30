@@ -412,6 +412,7 @@ private fun MediaShortcutTile(
         },
         shape = RoundedCornerShape(11.dp),
         color = when {
+            item.id == "tv" && !locked -> Color.Black
             DashboardPaletteRuntime.isDayTheme && locked -> Color(0xFF8C7B66)
             DashboardPaletteRuntime.isDayTheme -> androidx.compose.ui.graphics.lerp(Color(0xFFA9794A), item.color, .16f)
             locked -> Color(0xFF161A1F)
@@ -420,7 +421,7 @@ private fun MediaShortcutTile(
         border = if (DashboardPaletteRuntime.isDayTheme) BorderStroke(1.5.dp, DashboardPaletteRuntime.dayTileBorder) else null
     ) {
         Column(
-            Modifier.fillMaxSize().padding(2.dp),
+            Modifier.fillMaxSize().padding(if (item.id == "tv" && !locked) 0.dp else 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -436,7 +437,7 @@ private fun MediaShortcutTile(
                 Image(
                     painter = painterResource(R.drawable.icon_tv),
                     contentDescription = "Canlı TV",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     // Simgenin içinde "CANLI TV" yazısı var; kutuyu dolduruyor, altına ayrıca yazı konmaz.
                     modifier = Modifier.fillMaxSize()
                 )
