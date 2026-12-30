@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -57,6 +58,7 @@ internal fun CanliTvPanel(
     var oynayan by remember { mutableStateOf<TvKanal?>(null) }
     var duzenleModu by remember { mutableStateOf(false) }
     var duzenlenen by remember { mutableStateOf<Int?>(null) } // -1 = yeni
+    var tamEkran by remember { mutableStateOf(false) }
 
     fun kaydet(yeni: List<TvKanal>) {
         kanallar = yeni
@@ -65,7 +67,24 @@ internal fun CanliTvPanel(
 
     val oynat = oynayan
     if (oynat != null) {
-        TvWebView(url = oynat.url, onFourTaps = onClose)
+        // Büyüt: yayın tüm cihaz ekranını kaplar (yayın yeniden yüklenir). 4 vuruş yine TV'yi kapatır.
+        if (tamEkran) {
+            Box(Modifier.fillMaxSize().background(Color.Black))
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { tamEkran = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            ) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    TvWebView(url = oynat.url, onFourTaps = onClose)
+                    TvBoyutDugmesi("⤡", Modifier.align(Alignment.TopEnd).padding(10.dp)) { tamEkran = false }
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                TvWebView(url = oynat.url, onFourTaps = onClose)
+                TvBoyutDugmesi("⛶", Modifier.align(Alignment.TopEnd).padding(6.dp)) { tamEkran = true }
+            }
+        }
         return
     }
 
@@ -171,4 +190,12 @@ private fun TvWebView(url: String, onFourTaps: () -> Unit) {
             webView = null
         }
     }
+}
+
+@Composable
+private fun TvBoyutDugmesi(simge: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(38.dp).background(Color(0x99000000), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text(simge, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
 }
