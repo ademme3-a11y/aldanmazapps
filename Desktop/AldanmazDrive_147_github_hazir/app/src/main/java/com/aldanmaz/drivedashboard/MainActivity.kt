@@ -1985,6 +1985,7 @@ class MainActivity : ComponentActivity() {
                         ProgramSettingsScreen(
                             isDrivingLocked = locked,
                             onRouteSelector = { navController.navigate(ROUTE_ROTA_SECICI) { launchSingleTop = true } },
+                            onTvChannels = { navController.navigate(ROUTE_TV_KANALLARI) { launchSingleTop = true } },
                             onAppearance = { navController.navigate(ROUTE_APPEARANCE_SETTINGS) { launchSingleTop = true } },
                             onHeaderLayout = { navController.navigate(ROUTE_HEADER_LAYOUT_SETTINGS) { launchSingleTop = true } },
                             onVehicleSystems = { navController.navigate(ROUTE_VEHICLE_SYSTEMS) { launchSingleTop = true } },
@@ -2000,6 +2001,10 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+
+                    composable(ROUTE_TV_KANALLARI) {
+                        com.aldanmaz.drivedashboard.ui.screen.settings.TvKanalAyarlariScreen(onBack = { safeBack() })
+                    }
 
                     composable(ROUTE_ROTA_SECICI) {
                         RotaSeciciScreen(
@@ -2652,6 +2657,9 @@ class MainActivity : ComponentActivity() {
 
         const val ROUTE_ROTA_SECICI =
             "rota_secici"
+
+        const val ROUTE_TV_KANALLARI =
+            "tv_kanallari"
 
         const val ROUTE_SPECIAL_DAYS =
             "special_days"

@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,16 +52,11 @@ internal fun CanliTvPanel(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    var kanallar by remember { mutableStateOf(TvDeposu.kanallar(context)) }
+    val havuz = remember { TvDeposu.kanallar(context) }
+    var gizli by remember { mutableStateOf(TvDeposu.gizliAdresler(context)) }
     var oynayan by remember { mutableStateOf<TvKanal?>(null) }
     var duzenleModu by remember { mutableStateOf(false) }
-    var duzenlenen by remember { mutableStateOf<Int?>(null) } // -1 = yeni
     var tamEkran by remember { mutableStateOf(false) }
-
-    fun kaydet(yeni: List<TvKanal>) {
-        kanallar = yeni
-        TvDeposu.kanallariYaz(context, yeni)
-    }
 
     val oynat = oynayan
     if (oynat != null) {
@@ -75,7 +68,7 @@ internal fun CanliTvPanel(
                 properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
             ) {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    TvWebView(url = oynat.url, onFourTaps = onClose)
+                    TvWebView(url = oynat.url, doldur = true, onFourTaps = onClose)
                     TvBoyutDugmesi("⤡", Modifier.align(Alignment.TopEnd).padding(10.dp)) { tamEkran = false }
                 }
             }
@@ -96,23 +89,29 @@ internal fun CanliTvPanel(
                 TextButton(onClick = onClose) { Text("×", fontSize = 18.sp) }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                kanallar.forEachIndexed { i, k ->
+                val gosterilen = if (duzenleModu) havuz else TvKanalListesi.gorunenler(havuz, gizli)
+                if (duzenleModu) Text("TV listesinde görünsün: dokunarak seç", color = Color(0xFFB0B8C0), fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+                gosterilen.forEach { k ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { if (duzenleModu) duzenlenen = i else oynayan = k }.padding(vertical = 9.dp, horizontal = 4.dp),
+                        Modifier.fillMaxWidth().clickable {
+                            if (duzenleModu) {
+                                gizli = TvKanalListesi.gizliDegistir(gizli, k.url)
+                                TvDeposu.gizliAdresleriYaz(context, gizli)
+                            } else oynayan = k
+                        }.padding(vertical = 9.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(k.ad, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (duzenleModu) {
-                            Text("SİL", color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { kaydet(TvKanalListesi.sil(kanallar, i)) }.padding(8.dp))
-                        } else Text("▶", color = Color(0xFF31E39A), fontSize = 14.sp)
+                        Text(k.ad, color = if (duzenleModu && k.url in gizli) Color(0xFF6B7782) else Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        if (duzenleModu) Text(if (k.url in gizli) "○" else "✓", color = Color(0xFF31E39A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        else Text("▶", color = Color(0xFF31E39A), fontSize = 14.sp)
                     }
                 }
-                if (kanallar.isEmpty()) Text("Kanal yok. DÜZENLE ile ekleyebilirsin.", color = Color(0xFFB0B8C0), fontSize = 12.sp)
-                if (duzenleModu) {
-                    TextButton(onClick = { duzenlenen = -1 }) { Text("+ KANAL EKLE", fontSize = 12.sp) }
-                    TextButton(onClick = { TvDeposu.varsayilanaDon(context); kanallar = TvDeposu.kanallar(context) }) { Text("VARSAYILANA DÖN", fontSize = 12.sp) }
-                }
+                if (gosterilen.isEmpty()) Text(
+                    if (duzenleModu) "Kanal yok. Ayarlar > Canlı TV kanalları bölümünden ekle."
+                    else "Listede kanal yok. DÜZENLE ile kanal seç ya da Ayarlar > Canlı TV kanalları'ndan ekle.",
+                    color = Color(0xFFB0B8C0), fontSize = 12.sp
+                )
+                if (duzenleModu) Text("Kanal eklemek / değiştirmek: Ayarlar > Canlı TV kanalları", color = Color(0xFF7C8791), fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Hareket halinde de açık kalsın", color = Color(0xFFB0B8C0), fontSize = 11.sp, modifier = Modifier.weight(1f))
@@ -124,35 +123,11 @@ internal fun CanliTvPanel(
             Text("Yayında: ekrana 4 kez vur, TV kapanır.", color = Color(0xFF7C8791), fontSize = 10.sp)
         }
     }
-
-    duzenlenen?.let { sira ->
-        val mevcut = kanallar.getOrNull(sira)
-        var ad by remember(sira) { mutableStateOf(mevcut?.ad ?: "") }
-        var url by remember(sira) { mutableStateOf(mevcut?.url ?: "https://") }
-        AlertDialog(
-            onDismissRequest = { duzenlenen = null },
-            title = { Text(if (mevcut == null) "KANAL EKLE" else "KANALI DEĞİŞTİR") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = ad, onValueChange = { ad = it }, singleLine = true, label = { Text("Kanal adı") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = url, onValueChange = { url = it }, singleLine = true, label = { Text("Canlı yayın sayfası (https://…)") }, modifier = Modifier.fillMaxWidth())
-                    if (url.isNotBlank() && !TvKanalListesi.gecerliUrl(url)) Text("Adres https:// ile başlamalı.", fontSize = 12.sp, color = Color(0xFFC62828))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    kaydet(if (mevcut == null) TvKanalListesi.ekle(kanallar, ad, url) else TvKanalListesi.degistir(kanallar, sira, ad, url))
-                    duzenlenen = null
-                }) { Text("KAYDET") }
-            },
-            dismissButton = { TextButton(onClick = { duzenlenen = null }) { Text("VAZGEÇ") } }
-        )
-    }
 }
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-private fun TvWebView(url: String, onFourTaps: () -> Unit) {
+private fun TvWebView(url: String, doldur: Boolean = false, onFourTaps: () -> Unit) {
     val onClose by rememberUpdatedState(onFourTaps)
     var webView by remember { mutableStateOf<WebView?>(null) }
     val sayac = remember { DortDokunmaSayaci() }
@@ -168,7 +143,28 @@ private fun TvWebView(url: String, onFourTaps: () -> Unit) {
                 settings.loadWithOverviewMode = true
                 settings.builtInZoomControls = false
                 settings.displayZoomControls = false
-                webViewClient = WebViewClient()
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, finishedUrl: String?) {
+                        super.onPageFinished(view, finishedUrl)
+                        if (doldur) {
+                            // Tam ekranda yayın (video) tüm cihaz ekranını kaplasın; oynatıcı geç yüklenebildiği için tekrarlanır.
+                            view.evaluateJavascript(
+                                """
+                                (function(){
+                                  if (window.__aldFill) return; window.__aldFill = true;
+                                  setInterval(function(){
+                                    var v = document.querySelector('video');
+                                    if (!v) return;
+                                    v.style.cssText = 'position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:2147483646!important;background:#000!important;object-fit:contain!important';
+                                    document.documentElement.style.overflow = 'hidden';
+                                  }, 1000);
+                                })();
+                                """.trimIndent(),
+                                null
+                            )
+                        }
+                    }
+                }
                 webChromeClient = WebChromeClient()
                 // Dokunuşu tüketmeden say: sayfa normal çalışır, 4. vuruşta TV kapanır.
                 setOnTouchListener { _, e ->

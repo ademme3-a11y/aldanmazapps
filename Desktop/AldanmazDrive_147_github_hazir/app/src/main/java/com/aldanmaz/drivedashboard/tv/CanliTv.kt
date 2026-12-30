@@ -28,6 +28,12 @@ object TvKanalListesi {
         return if (a.isEmpty() || !gecerliUrl(u)) null else TvKanal(a, u)
     }
 
+    /** TV listesinde görünen kanallar: havuzdan, gizlenenler (adres olarak) çıkarılır. */
+    fun gorunenler(havuz: List<TvKanal>, gizli: Set<String>): List<TvKanal> = havuz.filter { it.url !in gizli }
+
+    fun gizliDegistir(gizli: Set<String>, url: String): Set<String> =
+        if (url in gizli) gizli - url else gizli + url
+
     fun ekle(liste: List<TvKanal>, ad: String, url: String): List<TvKanal> {
         val k = temiz(ad, url) ?: return liste
         return if (liste.size >= EN_COK) liste else liste + k
@@ -81,6 +87,13 @@ object TvDeposu {
 
     fun varsayilanaDon(c: Context) {
         prefs(c).edit().remove("n").apply()
+    }
+
+    /** TV listesinden gizlenen kanalların adresleri (varsayılan: hiçbiri; yani havuzdaki hepsi görünür). */
+    fun gizliAdresler(c: Context): Set<String> = prefs(c).getStringSet("gizli", emptySet())?.toSet() ?: emptySet()
+
+    fun gizliAdresleriYaz(c: Context, gizli: Set<String>) {
+        prefs(c).edit().putStringSet("gizli", gizli).apply()
     }
 
     /** Araç hareket halindeyken (>= 5 km/s) TV açık kalabilsin mi? Varsayılan: hayır. */

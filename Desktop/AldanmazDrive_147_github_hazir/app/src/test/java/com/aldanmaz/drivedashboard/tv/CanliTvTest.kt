@@ -40,4 +40,14 @@ class CanliTvTest {
         assertEquals("TRT Haber", l[0].ad)
         assertEquals(l, TvKanalListesi.sil(l, 99))
     }
+
+    @Test fun gizliKanallarListedenCikar() {
+        val h = TvKanalListesi.varsayilan
+        var g = emptySet<String>()
+        assertEquals(3, TvKanalListesi.gorunenler(h, g).size)
+        g = TvKanalListesi.gizliDegistir(g, h[1].url)
+        assertEquals(listOf("TRT 1", "TRT World"), TvKanalListesi.gorunenler(h, g).map { it.ad })
+        g = TvKanalListesi.gizliDegistir(g, h[1].url)
+        assertEquals(3, TvKanalListesi.gorunenler(h, g).size)
+    }
 }

@@ -61,6 +61,7 @@ import java.io.File
 fun ProgramSettingsScreen(
     isDrivingLocked: Boolean,
     onRouteSelector: () -> Unit,
+    onTvChannels: () -> Unit,
     onAppearance: () -> Unit,
     onHeaderLayout: () -> Unit,
     onVehicleSystems: () -> Unit,
@@ -151,6 +152,14 @@ fun ProgramSettingsScreen(
             accent = accent,
             enabled = !isDrivingLocked,
             onClick = onRouteSelector
+        )
+        SettingsHubCard(
+            icon = "▶",
+            title = "CANLI TV KANALLARI",
+            subtitle = "TV listesine kanal adı ve canlı yayın adresi ekle",
+            accent = accent,
+            enabled = !isDrivingLocked,
+            onClick = onTvChannels
         )
         SettingsHubCard(
             icon = "◷",
