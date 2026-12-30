@@ -28,14 +28,14 @@ class CanliTvTest {
 
     @Test fun kanalEkleDegistirSil() {
         var l = TvKanalListesi.varsayilan
-        assertEquals(3, l.size)
+        assertEquals(6, l.size)
         l = TvKanalListesi.ekle(l, " Haber ", "https://ornek.com/canli")
         assertEquals("Haber", l.last().ad)
         assertEquals(l, TvKanalListesi.ekle(l, "X", "http://ornek.com"))      // https değil
         assertEquals(l, TvKanalListesi.ekle(l, "", "https://ornek.com"))      // ad yok
         assertEquals(l, TvKanalListesi.ekle(l, "X", "https://kullanici@ornek.com")) // @ içeriyor
-        l = TvKanalListesi.degistir(l, 3, "Haber 2", "https://ornek.com/2")
-        assertEquals("Haber 2", l[3].ad)
+        l = TvKanalListesi.degistir(l, 6, "Haber 2", "https://ornek.com/2")
+        assertEquals("Haber 2", l[6].ad)
         l = TvKanalListesi.sil(l, 0)
         assertEquals("TRT Haber", l[0].ad)
         assertEquals(l, TvKanalListesi.sil(l, 99))
@@ -44,10 +44,10 @@ class CanliTvTest {
     @Test fun gizliKanallarListedenCikar() {
         val h = TvKanalListesi.varsayilan
         var g = emptySet<String>()
-        assertEquals(3, TvKanalListesi.gorunenler(h, g).size)
+        assertEquals(6, TvKanalListesi.gorunenler(h, g).size)
         g = TvKanalListesi.gizliDegistir(g, h[1].url)
-        assertEquals(listOf("TRT 1", "TRT World"), TvKanalListesi.gorunenler(h, g).map { it.ad })
+        assertEquals(listOf("TRT 1", "TRT World", "NTV", "Habertürk", "Halk TV"), TvKanalListesi.gorunenler(h, g).map { it.ad })
         g = TvKanalListesi.gizliDegistir(g, h[1].url)
-        assertEquals(3, TvKanalListesi.gorunenler(h, g).size)
+        assertEquals(6, TvKanalListesi.gorunenler(h, g).size)
     }
 }
